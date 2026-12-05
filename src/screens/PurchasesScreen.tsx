@@ -193,6 +193,8 @@ export default function PurchasesScreen() {
         // "always": row taps come from gesture-handler, not a JS responder, so "handled" would let the
         // ScrollView dismiss the keyboard the edit sheet just raised.
         keyboardShouldPersistTaps="always"
+        // With taps persisting, dragging the list is the fallback way to close the budget editor's keyboard.
+        keyboardDismissMode="on-drag"
       >
         {weekDates.map((date, index) => {
           const dayPurchases = purchasesByDate[date] ?? [];
