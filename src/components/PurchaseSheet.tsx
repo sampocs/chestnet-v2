@@ -51,7 +51,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
   { weekDates, onAdd, onSave, onDelete },
   ref,
 ) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const haptics = useHaptics();
   const tabBarHeight = useBottomTabBarHeight();
@@ -162,8 +162,10 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={isOpen ? 'auto' : 'none'}>
-      <Animated.View style={[styles.scrim, scrimStyle]}>
+    // box-none (not none) on the container: iOS refuses to focus a TextInput whose ancestor has
+    // touches disabled, which would break the synchronous focus in open(). Only the scrim toggles.
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View style={[styles.scrim, scrimStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
       </Animated.View>
 
@@ -189,6 +191,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
             placeholder="What did you buy?"
             placeholderTextColor={colors.textTertiary}
             selectionColor={colors.primary}
+            keyboardAppearance={isDark ? 'dark' : 'light'}
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => amountRef.current?.focus()}
@@ -207,6 +210,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
               placeholder="0"
               placeholderTextColor={colors.textTertiary}
               selectionColor={colors.primary}
+              keyboardAppearance={isDark ? 'dark' : 'light'}
               keyboardType="number-pad"
               returnKeyType="done"
               onSubmitEditing={handleSubmit}

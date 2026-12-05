@@ -25,7 +25,7 @@ export function BudgetDisplay({
   isEditable,
   onBudgetChange,
 }: BudgetDisplayProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
@@ -71,6 +71,7 @@ export function BudgetDisplay({
             keyboardType="number-pad"
             returnKeyType="done"
             selectTextOnFocus
+            keyboardAppearance={isDark ? 'dark' : 'light'}
           />
         ) : (
           <Pressable onPress={handleStartEdit} hitSlop={8}>
