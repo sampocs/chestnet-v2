@@ -36,6 +36,7 @@ export const lightColors = {
   dropBg: 'rgba(16,176,119,0.06)',
   divider: 'rgba(11,12,15,0.08)',
   cardBorder: 'rgba(16,176,119,0.35)',
+  chartBar: '#7FD3AE',
   tabBarBg: 'rgba(250,250,252,0.88)',
 };
 
@@ -79,6 +80,7 @@ export const darkColors: Colors = {
   dropBg: 'rgba(16,185,129,0.08)',
   divider: 'rgba(255,255,255,0.08)',
   cardBorder: 'rgba(16,185,129,0.4)',
+  chartBar: 'rgba(16,185,129,0.45)',
   tabBarBg: 'rgba(17,20,32,0.92)',
 };
 

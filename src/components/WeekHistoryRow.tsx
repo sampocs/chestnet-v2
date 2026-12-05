@@ -1,44 +1,50 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Colors, typography, tabularNums, radii } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatWeekRangeShort } from '../utils/dates';
 import { formatDollars } from '../utils/currency';
-import { ProgressBar } from './ProgressBar';
 import type { WeekSummary } from '../types';
+
+const CARD_RADIUS = 16;
 
 interface WeekHistoryRowProps {
   summary: WeekSummary;
   isCurrent: boolean;
+  isFirst: boolean;
+  isLast: boolean;
   onPress?: () => void;
 }
 
-export function WeekHistoryRow({ summary, isCurrent, onPress }: WeekHistoryRowProps) {
+// One week inside a month card: label on the left; over/under chip and spend on the right.
+export function WeekHistoryRow({ summary, isCurrent, isFirst, isLast, onPress }: WeekHistoryRowProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const label = isCurrent ? 'This week' : formatWeekRangeShort(summary.startDate);
-  const progress = summary.budget > 0 ? summary.totalSpent / summary.budget : 0;
+  const difference = Math.abs(summary.budget - summary.totalSpent);
+  const chipLabel = `${summary.isOverBudget ? '+' : '−'}${formatDollars(difference)}`;
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.container, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        isFirst && styles.firstRow,
+        isLast && styles.lastRow,
+        pressed && styles.pressed,
+      ]}
     >
-      <View style={styles.topRow}>
-        <Text style={styles.weekLabel}>{label}</Text>
-        <Text style={styles.spent}>
+      {!isFirst && <View style={styles.divider} />}
+      <Text style={[styles.label, isCurrent && styles.currentLabel]}>{label}</Text>
+      <View style={styles.right}>
+        <View style={[styles.chip, summary.isOverBudget && styles.chipOver]}>
+          <Text style={[styles.chipText, summary.isOverBudget && styles.chipTextOver]}>{chipLabel}</Text>
+        </View>
+        <Text style={[styles.spent, summary.isOverBudget && styles.spentOver]}>
           {formatDollars(summary.totalSpent)}
           <Text style={styles.budget}> / {formatDollars(summary.budget)}</Text>
         </Text>
-      </View>
-      <View style={styles.bar}>
-        <ProgressBar
-          progress={progress}
-          isOver={summary.isOverBudget}
-          height={4}
-          trackColor={colors.historyTrack}
-        />
       </View>
     </Pressable>
   );
@@ -46,44 +52,78 @@ export function WeekHistoryRow({ summary, isCurrent, onPress }: WeekHistoryRowPr
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    container: {
+    row: {
+      height: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.md,
       backgroundColor: colors.surface,
-      borderRadius: radii.md + 2,
-      paddingTop: 13,
-      paddingBottom: 12,
-      paddingHorizontal: 16,
-      marginBottom: 6,
-      borderWidth: 0.5,
-      borderColor: colors.hairline,
-      shadowColor: '#0B0C0F',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.04,
-      shadowRadius: 2,
+    },
+    // Rounded to match the month card so the pressed highlight doesn't poke past its corners.
+    firstRow: {
+      borderTopLeftRadius: CARD_RADIUS,
+      borderTopRightRadius: CARD_RADIUS,
+    },
+    lastRow: {
+      borderBottomLeftRadius: CARD_RADIUS,
+      borderBottomRightRadius: CARD_RADIUS,
     },
     pressed: {
       backgroundColor: colors.surfaceHover,
     },
-    topRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'baseline',
+    divider: {
+      position: 'absolute',
+      top: 0,
+      left: spacing.md,
+      right: 0,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.divider,
     },
-    weekLabel: {
+    label: {
       ...typography.body,
       color: colors.textPrimary,
+    },
+    currentLabel: {
+      fontFamily: 'Inter_600SemiBold',
+      color: colors.todayText,
+    },
+    right: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    chip: {
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 999,
+      backgroundColor: colors.primaryMuted,
+    },
+    chipOver: {
+      backgroundColor: colors.dangerMuted,
+    },
+    chipText: {
+      ...typography.pill,
+      fontSize: 11,
+      color: colors.primaryText,
+      fontVariant: tabularNums,
+    },
+    chipTextOver: {
+      color: colors.danger,
     },
     spent: {
       ...typography.bodyStrong,
       color: colors.textPrimary,
       fontVariant: tabularNums,
     },
+    spentOver: {
+      color: colors.danger,
+    },
     budget: {
       ...typography.caption,
+      fontSize: 12.5,
       color: colors.textTertiary,
       fontVariant: tabularNums,
-    },
-    bar: {
-      marginTop: 10,
     },
   });
 }
