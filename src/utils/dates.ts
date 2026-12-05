@@ -5,7 +5,7 @@ function toDateString(d: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function parseDate(str: string): Date {
+export function parseDate(str: string): Date {
   const [y, m, d] = str.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
@@ -80,4 +80,29 @@ export function isCurrentOrFutureWeek(weekStart: string): boolean {
 
 export function getTodayString(): string {
   return toDateString(new Date());
+}
+
+// "2026-12" from "2026-12-05".
+export function getMonthKey(dateStr: string): string {
+  return dateStr.slice(0, 7);
+}
+
+function parseMonthKey(monthKey: string): Date {
+  const [year, month] = monthKey.split('-').map(Number);
+  return new Date(year, month - 1, 1);
+}
+
+// "Jul" from "2026-07".
+export function formatMonthShort(monthKey: string): string {
+  return parseMonthKey(monthKey).toLocaleDateString('en-US', { month: 'short' });
+}
+
+// "November" from "2026-11".
+export function formatMonthLong(monthKey: string): string {
+  return parseMonthKey(monthKey).toLocaleDateString('en-US', { month: 'long' });
+}
+
+// "Fri, Dec 5" from "2026-12-05".
+export function formatDateMedium(dateStr: string): string {
+  return parseDate(dateStr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }

@@ -7,6 +7,7 @@ import React, {
   useCallback,
 } from 'react';
 import type { AppData, Purchase } from '../types';
+import { getWeekStart, parseDate } from '../utils/dates';
 import { loadAppData, saveAppData } from '../utils/storage';
 import { USE_SEED_DATA, generateSeedData } from '../utils/seedData';
 
@@ -19,9 +20,15 @@ type Action =
   | { type: 'RESTORE_PURCHASE'; weekStart: string; purchase: Purchase; index: number }
   | { type: 'SET_BUDGET'; weekStart: string; budget: number }
   | { type: 'ENSURE_WEEK_EXISTS'; weekStart: string }
-  | { type: 'SET_PURCHASES'; weekStart: string; purchases: Purchase[] };
+  | { type: 'SET_PURCHASES'; weekStart: string; purchases: Purchase[] }
+  | { type: 'ADD_EXTRANEOUS'; purchase: Purchase }
+  | { type: 'EDIT_EXTRANEOUS'; purchase: Purchase }
+  | { type: 'DELETE_EXTRANEOUS'; purchaseId: string }
+  | { type: 'RESTORE_EXTRANEOUS'; purchase: Purchase; index: number }
+  | { type: 'MOVE_TO_EXTRANEOUS'; weekStart: string; purchaseId: string; purchase: Purchase }
+  | { type: 'MOVE_TO_EVERYDAY'; purchaseId: string; purchase: Purchase };
 
-function appReducer(state: AppData, action: Action): AppData {
+export function appReducer(state: AppData, action: Action): AppData {
   switch (action.type) {
     case 'LOAD_DATA':
       return action.payload;
@@ -162,6 +169,68 @@ function appReducer(state: AppData, action: Action): AppData {
       };
     }
 
+    case 'ADD_EXTRANEOUS':
+      return { ...state, extraneous: [...state.extraneous, action.purchase] };
+
+    case 'EDIT_EXTRANEOUS':
+      return {
+        ...state,
+        extraneous: state.extraneous.map((p) => (p.id === action.purchase.id ? action.purchase : p)),
+      };
+
+    case 'DELETE_EXTRANEOUS':
+      return { ...state, extraneous: state.extraneous.filter((p) => p.id !== action.purchaseId) };
+
+    // Undo of a delete: put the same object back at its original array index.
+    case 'RESTORE_EXTRANEOUS': {
+      if (state.extraneous.some((p) => p.id === action.purchase.id)) return state;
+      const index = Math.min(Math.max(action.index, 0), state.extraneous.length);
+      return {
+        ...state,
+        extraneous: [
+          ...state.extraneous.slice(0, index),
+          action.purchase,
+          ...state.extraneous.slice(index),
+        ],
+      };
+    }
+
+    // `purchase` is the edited version (same id) and is appended to Extraneous.
+    case 'MOVE_TO_EXTRANEOUS': {
+      const week = state.weeks[action.weekStart];
+      if (!week || !week.purchases.some((p) => p.id === action.purchaseId)) return state;
+      return {
+        ...state,
+        weeks: {
+          ...state.weeks,
+          [action.weekStart]: {
+            ...week,
+            purchases: week.purchases.filter((p) => p.id !== action.purchaseId),
+          },
+        },
+        extraneous: [...state.extraneous, action.purchase],
+      };
+    }
+
+    // The target week is the one containing purchase.date; it is created if missing.
+    case 'MOVE_TO_EVERYDAY': {
+      if (!state.extraneous.some((p) => p.id === action.purchaseId)) return state;
+      const weekStart = getWeekStart(parseDate(action.purchase.date));
+      const week = state.weeks[weekStart] ?? {
+        startDate: weekStart,
+        budget: state.defaultBudget,
+        purchases: [],
+      };
+      return {
+        ...state,
+        weeks: {
+          ...state.weeks,
+          [weekStart]: { ...week, purchases: [...week.purchases, action.purchase] },
+        },
+        extraneous: state.extraneous.filter((p) => p.id !== action.purchaseId),
+      };
+    }
+
     default:
       return state;
   }
@@ -179,6 +248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, dispatch] = useReducer(appReducer, {
     weeks: {},
     defaultBudget: 400,
+    extraneous: [],
   });
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
