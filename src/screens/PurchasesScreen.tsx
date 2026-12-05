@@ -212,7 +212,7 @@ export default function PurchasesScreen() {
                 onLongPress={handleDayLongPress}
               />
               {dayPurchases.length > 0 && (
-                <DayCard isToday={date === today}>
+                <DayCard>
                   {dayPurchases.map((purchase, rowIndex) => (
                     <PurchaseRow
                       key={purchase.id}

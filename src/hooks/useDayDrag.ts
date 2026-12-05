@@ -31,7 +31,8 @@ interface SectionLayout {
 export interface DayDragHandlers {
   start: (purchase: Purchase, absoluteX: number, absoluteY: number, x: number, y: number) => void;
   move: (absoluteX: number, absoluteY: number) => void;
-  end: (didSucceed: boolean) => void;
+  end: (purchaseId: string, didSucceed: boolean) => void;
+  abandonStale: () => void;
 }
 
 interface UseDayDragOptions {
@@ -205,9 +206,10 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       overlayY.value = absoluteY - touchY.value - rootTop.value;
     };
 
-    const end = (didSucceed: boolean) => {
+    // Only the row that lifted can end the drag, so a stray finalize from another row can't drop it.
+    const end = (purchaseId: string, didSucceed: boolean) => {
       'worklet';
-      if (!isDragging.value) return;
+      if (!isDragging.value || purchaseId !== draggedId.value) return;
       isDragging.value = false;
       isSettling.value = true;
 
@@ -231,7 +233,13 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       });
     };
 
-    return { start, move, end };
+    // Floats an orphaned lifted copy back home when a new touch lands while it's still up.
+    const abandonStale = () => {
+      'worklet';
+      if (isDragging.value) end(draggedId.value, false);
+    };
+
+    return { start, move, end, abandonStale };
   }, [
     scrollRef, rootRef, listTop, listHeight, rootTop, rootLeft, touchX, touchY, rowLeft, rowWidth,
     originContentY, scrollOffset, overlayX, overlayY, fingerY, sourceIndex, targetIndex, weekDatesValue,

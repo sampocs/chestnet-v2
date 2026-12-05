@@ -1,6 +1,13 @@
 import React, { memo, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, interpolateColor } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  interpolateColor,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Colors, typography, tabularNums, spacing } from '../constants/theme';
@@ -16,6 +23,9 @@ export const DAY_CARD_RADIUS = 16;
 
 const LONG_PRESS_MS = 300;
 const TAP_MAX_DISTANCE = 10;
+// A tap can't succeed after this long, so the pressed highlight clears itself even if the
+// gesture's finalize callback never arrives.
+const HIGHLIGHT_MAX_MS = 500;
 const DRAGGING_SOURCE_OPACITY = 0.3;
 
 interface PurchaseRowProps {
@@ -53,12 +63,22 @@ export const PurchaseRow = memo(function PurchaseRow({
         dragHandlers.move(event.absoluteX, event.absoluteY);
       })
       .onEnd((_event, success) => {
-        dragHandlers.end(success);
+        dragHandlers.end(purchase.id, success);
+      })
+      // Backup for an interrupted gesture that skips onEnd; a no-op once onEnd has settled the drag.
+      .onFinalize(() => {
+        pressed.value = 0;
+        dragHandlers.end(purchase.id, false);
       });
     const tap = Gesture.Tap()
       .maxDistance(TAP_MAX_DISTANCE)
       .onBegin(() => {
-        pressed.value = 1;
+        // A fresh touch while a drag is still lifted means that drag lost its end event.
+        dragHandlers.abandonStale();
+        pressed.value = withSequence(
+          withTiming(1, { duration: 0 }),
+          withDelay(HIGHLIGHT_MAX_MS, withTiming(0, { duration: 0 })),
+        );
       })
       .onEnd((_event, success) => {
         if (success) scheduleOnRN(onPress, purchase);
@@ -119,16 +139,11 @@ function RowContent({ purchase, styles }: { purchase: Purchase; styles: ReturnTy
   );
 }
 
-interface DayCardProps {
-  isToday: boolean;
-  children: React.ReactNode;
-}
-
-// One white card holding all of a day's rows; today's card gets a thin green ring and glow.
-export function DayCard({ isToday, children }: DayCardProps) {
+// One white card holding all of a day's rows, outlined in soft green.
+export function DayCard({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  return <View style={[styles.dayCard, isToday && styles.todayCard]}>{children}</View>;
+  return <View style={styles.dayCard}>{children}</View>;
 }
 
 function makeStyles(colors: Colors) {
@@ -151,20 +166,8 @@ function makeStyles(colors: Colors) {
     dayCard: {
       borderRadius: DAY_CARD_RADIUS,
       backgroundColor: colors.surface,
-      borderWidth: 0.5,
-      borderColor: colors.hairline,
-      shadowColor: '#0B0C0F',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
-    },
-    todayCard: {
-      borderWidth: 1.5,
-      borderColor: colors.todayRing,
-      shadowColor: colors.dotFilled,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.14,
-      shadowRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
     groupedRow: {
       height: ROW_HEIGHT,
