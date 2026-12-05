@@ -38,6 +38,14 @@ export function formatWeekRange(weekStart: string): string {
   return `${formatShortDate(weekStart)} \u2013 ${formatShortDate(end)}`;
 }
 
+// "Jan 25 – 31", or "Dec 28 – Jan 3" when the week crosses a month.
+export function formatWeekRangeShort(weekStart: string): string {
+  const start = parseDate(weekStart);
+  const end = parseDate(getWeekEnd(weekStart));
+  const endLabel = start.getMonth() === end.getMonth() ? String(end.getDate()) : formatShortDate(getWeekEnd(weekStart));
+  return `${formatShortDate(weekStart)} \u2013 ${endLabel}`;
+}
+
 export function getDayName(dateStr: string): string {
   const d = parseDate(dateStr);
   return d.toLocaleDateString('en-US', { weekday: 'long' });

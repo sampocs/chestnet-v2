@@ -7,7 +7,7 @@ import {
   StyleSheet,
   Animated,
 } from 'react-native';
-import { Colors, typography, spacing, radii } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing, radii } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatDollars, parseDollarInput } from '../utils/currency';
 import type { Purchase } from '../types';
@@ -178,7 +178,8 @@ function makeStyles(colors: Colors) {
       marginRight: spacing.md,
     },
     amount: {
-      ...typography.bodyMono,
+      ...typography.bodyStrong,
+      fontVariant: tabularNums,
       color: colors.textSecondary,
     },
     deleteAction: {

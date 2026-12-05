@@ -14,7 +14,6 @@ interface WeekHeaderProps {
   spent: number;
   budget: number;
   isBudgetEditable: boolean;
-  isCurrentWeek: boolean;
   onBudgetChange: (newBudget: number) => void;
 }
 
@@ -26,7 +25,6 @@ export function WeekHeader({
   spent,
   budget,
   isBudgetEditable,
-  isCurrentWeek,
   onBudgetChange,
 }: WeekHeaderProps) {
   const { colors, isDark, toggleTheme } = useTheme();
@@ -43,7 +41,7 @@ export function WeekHeader({
           ]}
           hitSlop={12}
         >
-          <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
+          <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
         </Pressable>
 
         <Pressable onPress={onJumpToCurrentWeek} hitSlop={8}>
@@ -71,7 +69,7 @@ export function WeekHeader({
             ]}
             hitSlop={12}
           >
-            <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -80,7 +78,6 @@ export function WeekHeader({
         spent={spent}
         budget={budget}
         isEditable={isBudgetEditable}
-        isCurrentWeek={isCurrentWeek}
         onBudgetChange={onBudgetChange}
       />
     </View>
@@ -90,15 +87,14 @@ export function WeekHeader({
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: {
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.lg,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
     },
     navRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: spacing.md,
     },
     rightControls: {
       flexDirection: 'row',
@@ -106,12 +102,14 @@ function makeStyles(colors: Colors) {
       gap: spacing.sm,
     },
     arrowButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.hairline,
     },
     arrowPressed: {
       backgroundColor: colors.surfaceHover,
@@ -119,6 +117,7 @@ function makeStyles(colors: Colors) {
     },
     weekLabel: {
       ...typography.subheading,
+      fontSize: 15,
       color: colors.textPrimary,
     },
   });

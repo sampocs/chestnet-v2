@@ -4,6 +4,13 @@ import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
 import { AppProvider, useAppContext } from './src/context/AppContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -16,13 +23,23 @@ function AppContent() {
   const { isLoading } = useAppContext();
   const { colors, isDark } = useTheme();
 
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+
+  // On a font error we still proceed; text falls back to the system font.
+  const isReady = (fontsLoaded || fontError !== null) && !isLoading;
+
   useEffect(() => {
-    if (!isLoading) {
+    if (isReady) {
       SplashScreen.hideAsync();
     }
-  }, [isLoading]);
+  }, [isReady]);
 
-  if (isLoading) return null;
+  if (!isReady) return null;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>

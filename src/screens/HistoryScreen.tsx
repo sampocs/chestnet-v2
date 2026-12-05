@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, FlatList, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, typography, spacing, radii, shadows } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
 import { getWeekEnd, getWeekStart } from '../utils/dates';
@@ -14,8 +14,8 @@ export default function HistoryScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { data } = useAppContext();
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const currentWeekStart = getWeekStart(new Date());
 
@@ -44,6 +44,8 @@ export default function HistoryScreen() {
     return Math.round(total / summaries.length);
   }, [summaries]);
 
+  const underBudgetCount = summaries.filter((summary) => !summary.isOverBudget).length;
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <Text style={styles.title}>History</Text>
@@ -62,10 +64,15 @@ export default function HistoryScreen() {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={styles.averageContainer}>
-              <Text style={styles.averageLabel}>Weekly Average</Text>
+              <Text style={styles.averageLabel}>Weekly average</Text>
               <Text style={styles.averageValue}>
                 {formatDollars(weeklyAverage)}
               </Text>
+              <View style={styles.pill}>
+                <Text style={styles.pillText}>
+                  {underBudgetCount} of {summaries.length} weeks under budget
+                </Text>
+              </View>
             </View>
           }
           renderItem={({ item }) => (
@@ -81,41 +88,48 @@ export default function HistoryScreen() {
   );
 }
 
-function makeStyles(colors: Colors, isDark: boolean) {
-  const lightShadow = isDark ? {} : shadows.card;
-
+function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
     },
     title: {
-      ...typography.heading,
+      ...typography.title,
       color: colors.textPrimary,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
+      paddingHorizontal: 20,
+      paddingTop: spacing.sm,
     },
     listContent: {
       paddingHorizontal: spacing.md,
       paddingBottom: spacing.xxl,
     },
     averageContainer: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.lg,
-      padding: spacing.lg,
-      marginBottom: spacing.md,
       alignItems: 'center',
-      ...lightShadow,
+      paddingTop: 18,
+      paddingBottom: spacing.md,
+      gap: 6,
     },
     averageLabel: {
       ...typography.caption,
-      color: colors.textSecondary,
-      marginBottom: spacing.xs,
+      color: colors.textTertiary,
     },
     averageValue: {
-      ...typography.displayLarge,
+      ...typography.display,
       color: colors.textPrimary,
+      fontVariant: tabularNums,
+    },
+    pill: {
+      marginTop: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.primaryMuted,
+    },
+    pillText: {
+      ...typography.pill,
+      color: colors.primaryText,
+      fontVariant: tabularNums,
     },
     emptyState: {
       flex: 1,

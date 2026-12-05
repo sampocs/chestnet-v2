@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Colors, typography, spacing, radii, shadows } from '../constants/theme';
+import { Colors, typography, tabularNums, radii } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
-import { formatShortDate } from '../utils/dates';
+import { formatWeekRangeShort } from '../utils/dates';
 import { formatDollars } from '../utils/currency';
+import { ProgressBar } from './ProgressBar';
 import type { WeekSummary } from '../types';
 
 interface WeekHistoryRowProps {
@@ -13,108 +14,76 @@ interface WeekHistoryRowProps {
 }
 
 export function WeekHistoryRow({ summary, isCurrent, onPress }: WeekHistoryRowProps) {
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const statusColor = summary.isOverBudget ? colors.danger : colors.success;
-  const statusBg = summary.isOverBudget ? colors.dangerMuted : colors.successMuted;
-
-  const delta = summary.totalSpent - summary.budget;
-  const deltaLabel = delta > 0
-    ? `Over by ${formatDollars(delta)}`
-    : `Under by ${formatDollars(Math.abs(delta))}`;
+  const label = isCurrent ? 'This week' : formatWeekRangeShort(summary.startDate);
+  const progress = summary.budget > 0 ? summary.totalSpent / summary.budget : 0;
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.container,
-        { borderLeftColor: statusColor },
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.container, pressed && styles.pressed]}
     >
-      <View style={styles.leftSection}>
-        <View style={styles.weekLabelRow}>
-          {isCurrent && <View style={styles.currentDot} />}
-          <Text style={styles.weekLabel}>
-            Week of {formatShortDate(summary.startDate)}
-          </Text>
-        </View>
-        <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>
-            {deltaLabel}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.rightSection}>
-        <Text style={[styles.spent, { color: statusColor }]}>
+      <View style={styles.topRow}>
+        <Text style={styles.weekLabel}>{label}</Text>
+        <Text style={styles.spent}>
           {formatDollars(summary.totalSpent)}
+          <Text style={styles.budget}> / {formatDollars(summary.budget)}</Text>
         </Text>
-        <Text style={styles.budget}>/ {formatDollars(summary.budget)}</Text>
+      </View>
+      <View style={styles.bar}>
+        <ProgressBar
+          progress={progress}
+          isOver={summary.isOverBudget}
+          height={4}
+          trackColor={colors.historyTrack}
+        />
       </View>
     </Pressable>
   );
 }
 
-function makeStyles(colors: Colors, isDark: boolean) {
-  const lightShadow = isDark ? {} : shadows.card;
-
+function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: {
       backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      padding: spacing.md,
-      marginBottom: spacing.sm,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      borderLeftWidth: 3,
-      ...lightShadow,
+      borderRadius: radii.md + 2,
+      paddingTop: 13,
+      paddingBottom: 12,
+      paddingHorizontal: 16,
+      marginBottom: 6,
+      borderWidth: 0.5,
+      borderColor: colors.hairline,
+      shadowColor: '#0B0C0F',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 2,
     },
     pressed: {
-      opacity: 0.7,
+      backgroundColor: colors.surfaceHover,
     },
-    leftSection: {
-      flex: 1,
-      marginRight: spacing.md,
-    },
-    weekLabelRow: {
+    topRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginBottom: spacing.xs,
-    },
-    currentDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 4,
-      backgroundColor: colors.textPrimary,
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
     },
     weekLabel: {
       ...typography.body,
       color: colors.textPrimary,
     },
-    statusBadge: {
-      alignSelf: 'flex-start',
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 2,
-      borderRadius: radii.sm,
-    },
-    statusText: {
-      ...typography.caption,
-      fontWeight: '600',
-    },
-    rightSection: {
-      alignItems: 'flex-end',
-    },
     spent: {
-      ...typography.subheading,
-      fontVariant: ['tabular-nums'],
+      ...typography.bodyStrong,
+      color: colors.textPrimary,
+      fontVariant: tabularNums,
     },
     budget: {
       ...typography.caption,
       color: colors.textTertiary,
-      fontVariant: ['tabular-nums'],
+      fontVariant: tabularNums,
+    },
+    bar: {
+      marginTop: 10,
     },
   });
 }

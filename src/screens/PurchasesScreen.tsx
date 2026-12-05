@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { View, FlatList, StyleSheet, Pressable, Text, TextInput, KeyboardAvoidingView, Platform, Keyboard } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, typography, spacing, radii, shadows } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing, radii, shadows } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
 import {
@@ -336,7 +336,6 @@ export default function PurchasesScreen() {
         spent={totalSpent}
         budget={budget}
         isBudgetEditable={isEditable}
-        isCurrentWeek={currentWeekStart === getWeekStart(new Date())}
         onBudgetChange={handleBudgetChange}
       />
 
@@ -549,7 +548,8 @@ function makeStyles(colors: Colors) {
       marginRight: spacing.md,
     },
     rowAmount: {
-      ...typography.bodyMono,
+      ...typography.bodyStrong,
+      fontVariant: tabularNums,
       color: colors.textSecondary,
     },
     addButton: {
