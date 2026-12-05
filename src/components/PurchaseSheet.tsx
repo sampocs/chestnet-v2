@@ -4,11 +4,14 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTi
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { parseDollarInput } from '../utils/currency';
-import type { Purchase } from '../types';
+import { formatDateMedium, getTodayString, parseDate, toDateString } from '../utils/dates';
+import { Bucket, type Purchase } from '../types';
 
 export type PurchaseSheetOpenOptions =
   | { mode: 'add'; date: string }
@@ -26,10 +29,14 @@ export interface NewPurchaseInput {
 }
 
 interface PurchaseSheetProps {
-  weekDates: string[];
+  bucket: Bucket;
+  weekDates?: string[]; // Everyday only: the 7 days offered as segments
   onAdd: (input: NewPurchaseInput) => void;
   onSave: (purchase: Purchase) => void;
   onDelete: (purchase: Purchase) => void;
+  // The square split button: add to, or save and move to, the other bucket.
+  onAddToOther: (input: NewPurchaseInput) => void;
+  onMoveToOther: (purchase: Purchase) => void;
 }
 
 enum Field {
@@ -43,12 +50,14 @@ const INITIAL_SHEET_HEIGHT = 420;
 const HIDDEN_MARGIN = 40;
 const SWIPE_CLOSE_DISTANCE = 80;
 const SWIPE_CLOSE_VELOCITY = 800;
+const OTHER_BUTTON_SIZE = 50;
 
-// Shared add/edit sheet. It is always mounted and parked off-screen, so opening
-// is just focus + animation: the sheet rides the keyboard frame-by-frame and the
-// list behind it never moves.
+// Shared add/edit sheet for both buckets. It is always mounted and parked off-screen, so opening
+// is just focus + animation: the sheet rides the keyboard frame-by-frame and the list behind it
+// never moves. Everyday picks a day from the week's segments; Extraneous picks any past date
+// from an inline spinner.
 export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>(function PurchaseSheet(
-  { weekDates, onAdd, onSave, onDelete },
+  { bucket, weekDates = [], onAdd, onSave, onDelete, onAddToOther, onMoveToOther },
   ref,
 ) {
   const { colors, isDark } = useTheme();
@@ -68,6 +77,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
   const [amountText, setAmountText] = useState('');
   const [date, setDate] = useState('');
   const [focusedField, setFocusedField] = useState<Field | null>(null);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   // progress: 0 = parked below the screen, 1 = sitting on the keyboard. dragY: swipe-down offset.
   const progress = useSharedValue(0);
@@ -83,6 +93,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
     setName(purchase?.name ?? '');
     setAmountText(purchase ? String(purchase.amount) : '');
     setDate(purchase?.date ?? (options.mode === 'add' ? options.date : ''));
+    setIsDatePickerOpen(false);
     setIsOpen(true);
     isOpenRef.current = true;
 
@@ -97,6 +108,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
     if (!isOpenRef.current) return;
     isOpenRef.current = false;
     setIsOpen(false);
+    setIsDatePickerOpen(false);
     Keyboard.dismiss();
     progress.value = withTiming(0, { duration: SLIDE_MS });
   }, [progress]);
@@ -114,6 +126,18 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
     close();
   };
 
+  // Same as submit, but the purchase lands in (or moves to) the other bucket, keeping the chosen date.
+  const handleOther = () => {
+    if (!isValid) return;
+    const trimmedName = name.trim();
+    if (editing) {
+      onMoveToOther({ ...editing, name: trimmedName, amount, date });
+    } else {
+      onAddToOther({ name: trimmedName, amount, date });
+    }
+    close();
+  };
+
   const handleDelete = () => {
     if (!editing) return;
     close();
@@ -126,14 +150,27 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
     setDate(day);
   };
 
+  // The spinner sits where the keyboard was, so opening it puts the keyboard away.
+  const handleToggleDatePicker = () => {
+    Keyboard.dismiss();
+    setIsDatePickerOpen((wasOpen) => !wasOpen);
+  };
+
+  const handleFocusField = (field: Field) => {
+    setFocusedField(field);
+    setIsDatePickerOpen(false);
+  };
+
   const handleSheetLayout = (event: LayoutChangeEvent) => {
     sheetHeight.value = event.nativeEvent.layout.height;
   };
 
-  // Swipe down past a threshold (or flick) closes; otherwise snap back.
+  // Swipe down past a threshold (or flick) closes; otherwise snap back. Off while the date spinner
+  // is open, so spinning it never drags the sheet away.
   const swipeGesture = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(!isDatePickerOpen)
         .activeOffsetY(8)
         .failOffsetX([-20, 20])
         .onUpdate((event) => {
@@ -146,7 +183,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
           }
           dragY.value = withTiming(0, { duration: SLIDE_MS });
         }),
-    [close, dragY],
+    [close, dragY, isDatePickerOpen],
   );
 
   // The screen ends at the tab bar, so only the part of the keyboard above it lifts the sheet.
@@ -177,7 +214,12 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
           <View style={styles.titleRow}>
             <Text style={styles.title}>{editing ? 'Edit purchase' : 'New purchase'}</Text>
             {editing && (
-              <Pressable onPress={handleDelete} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+              <Pressable
+                testID="sheet-delete"
+                onPress={handleDelete}
+                hitSlop={12}
+                style={({ pressed }) => pressed && { opacity: 0.6 }}
+              >
                 <Text style={styles.delete}>Delete</Text>
               </Pressable>
             )}
@@ -185,6 +227,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
 
           <Text style={styles.label}>Item</Text>
           <TextInput
+            testID="sheet-name"
             ref={nameRef}
             style={[styles.input, focusedField === Field.Name && styles.inputFocused]}
             value={name}
@@ -196,7 +239,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={() => amountRef.current?.focus()}
-            onFocus={() => setFocusedField(Field.Name)}
+            onFocus={() => handleFocusField(Field.Name)}
             onBlur={() => setFocusedField(null)}
           />
 
@@ -204,6 +247,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
           <View style={[styles.input, styles.amountBox, focusedField === Field.Amount && styles.inputFocused]}>
             <Text style={[styles.amountText, !amountText && styles.placeholder]}>$</Text>
             <TextInput
+              testID="sheet-amount"
               ref={amountRef}
               style={[styles.amountText, styles.amountInput]}
               value={amountText}
@@ -215,39 +259,83 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
               // No returnKeyType: on a number pad React Native turns it into a floating "Done" accessory
               // bar that the sheet doesn't account for. The Add/Save button submits instead.
               keyboardType="number-pad"
-              onFocus={() => setFocusedField(Field.Amount)}
+              onFocus={() => handleFocusField(Field.Amount)}
               onBlur={() => setFocusedField(null)}
             />
           </View>
 
-          <View style={styles.segments}>
-            {weekDates.map((day, index) => {
-              const isSelected = day === date;
-              return (
-                <Pressable
-                  key={day}
-                  style={[styles.segment, isSelected && styles.segmentSelected]}
-                  onPress={() => handleSelectDay(day)}
-                >
-                  <Text style={[styles.segmentText, isSelected && styles.segmentTextSelected]}>
-                    {DAY_LETTERS[index]}
+          {bucket === Bucket.Everyday ? (
+            <View style={styles.segments}>
+              {weekDates.map((day, index) => {
+                const isSelected = day === date;
+                return (
+                  <Pressable
+                    key={day}
+                    style={[styles.segment, isSelected && styles.segmentSelected]}
+                    onPress={() => handleSelectDay(day)}
+                  >
+                    <Text style={[styles.segmentText, isSelected && styles.segmentTextSelected]}>
+                      {DAY_LETTERS[index]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              <Pressable testID="sheet-date" style={styles.segments} onPress={handleToggleDatePicker}>
+                <View style={[styles.segment, styles.dateField, isDatePickerOpen && styles.segmentSelected]}>
+                  <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
+                  <Text style={[styles.segmentText, styles.segmentTextSelected]}>
+                    {date ? formatDateMedium(date) : ''}
                   </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                </View>
+              </Pressable>
+              {isDatePickerOpen && (
+                <DateTimePicker
+                  value={parseDate(date)}
+                  mode="date"
+                  display="spinner"
+                  maximumDate={parseDate(getTodayString())}
+                  themeVariant={isDark ? 'dark' : 'light'}
+                  onValueChange={(_event, selected) => setDate(toDateString(selected))}
+                  style={styles.datePicker}
+                />
+              )}
+            </>
+          )}
 
-          <Pressable
-            onPress={handleSubmit}
-            disabled={!isValid}
-            style={({ pressed }) => [
-              styles.submit,
-              !isValid && styles.submitDisabled,
-              pressed && styles.submitPressed,
-            ]}
-          >
-            <Text style={styles.submitText}>{editing ? 'Save' : 'Add'}</Text>
-          </Pressable>
+          <View style={styles.submitRow}>
+            <Pressable
+              testID="sheet-submit"
+              onPress={handleSubmit}
+              disabled={!isValid}
+              style={({ pressed }) => [
+                styles.submit,
+                !isValid && styles.submitDisabled,
+                pressed && styles.submitPressed,
+              ]}
+            >
+              <Text style={styles.submitText}>{editing ? 'Save' : 'Add'}</Text>
+            </Pressable>
+            <Pressable
+              testID="sheet-other"
+              onPress={handleOther}
+              disabled={!isValid}
+              style={({ pressed }) => [
+                styles.otherButton,
+                bucket === Bucket.Everyday ? styles.otherButtonExtraneous : styles.otherButtonEveryday,
+                !isValid && styles.submitDisabled,
+                pressed && styles.submitPressed,
+              ]}
+            >
+              {bucket === Bucket.Everyday ? (
+                <Ionicons name="airplane" size={20} color={colors.extraneousStrong} />
+              ) : (
+                <Ionicons name="receipt-outline" size={20} color={colors.primaryText} />
+              )}
+            </Pressable>
+          </View>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -363,12 +451,40 @@ function makeStyles(colors: Colors) {
     segmentTextSelected: {
       color: colors.textPrimary,
     },
+    // Same height as the segment row, so switching buckets doesn't resize the sheet.
+    dateField: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    datePicker: {
+      marginTop: -spacing.xs,
+      marginBottom: spacing.sm,
+    },
+    submitRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
     submit: {
+      flex: 1,
       height: 50,
       borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.primary,
+    },
+    otherButton: {
+      width: OTHER_BUTTON_SIZE,
+      height: OTHER_BUTTON_SIZE,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    otherButtonExtraneous: {
+      backgroundColor: colors.extraneousMuted,
+    },
+    otherButtonEveryday: {
+      backgroundColor: colors.primaryMuted,
     },
     submitDisabled: {
       opacity: 0.4,

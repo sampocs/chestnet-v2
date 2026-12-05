@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import PurchasesScreen from '../screens/PurchasesScreen';
+import ExtraneousScreen from '../screens/ExtraneousScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import { typography } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -28,12 +29,25 @@ export default function TabNavigator() {
         tabBarLabelStyle: typography.tab,
       }}
     >
+      {/* Route stays "Purchases" (History navigates to it by name); the tab reads "Everyday". */}
       <Tab.Screen
         name="Purchases"
         component={PurchasesScreen}
         options={{
+          tabBarLabel: 'Everyday',
+          tabBarButtonTestID: 'tab-everyday',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="receipt-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Extraneous"
+        component={ExtraneousScreen}
+        options={{
+          tabBarButtonTestID: 'tab-extraneous',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="airplane-outline" size={size} color={color} />
           ),
         }}
       />
@@ -41,6 +55,7 @@ export default function TabNavigator() {
         name="History"
         component={HistoryScreen}
         options={{
+          tabBarButtonTestID: 'tab-history',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="time-outline" size={size} color={color} />
           ),
