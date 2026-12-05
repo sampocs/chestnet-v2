@@ -80,3 +80,18 @@ export function groupByMonth(purchases: Purchase[]): MonthGroup[] {
       purchases: [...monthPurchases].sort((a, b) => b.date.localeCompare(a.date)),
     }));
 }
+
+// Every month from `today`'s back to the first with a purchase in either bucket, newest first.
+// Empty when nothing has been logged (future-dated purchases don't count).
+export function monthlyHistory(data: AppData, today: string): MonthTotal[] {
+  const dates = [...Object.values(data.weeks).flatMap((week) => week.purchases), ...data.extraneous]
+    .map((purchase) => purchase.date)
+    .filter((date) => date <= today);
+  if (dates.length === 0) return [];
+
+  const [firstYear, firstMonth] = getMonthKey(dates.reduce((a, b) => (a < b ? a : b))).split('-').map(Number);
+  const [currentYear, currentMonth] = getMonthKey(today).split('-').map(Number);
+  const monthCount = (currentYear - firstYear) * 12 + (currentMonth - firstMonth) + 1;
+
+  return monthlyTotals(data, monthCount, today).reverse();
+}
