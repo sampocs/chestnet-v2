@@ -212,9 +212,9 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
               placeholderTextColor={colors.textTertiary}
               selectionColor={colors.primary}
               keyboardAppearance={isDark ? 'dark' : 'light'}
+              // No returnKeyType: on a number pad React Native turns it into a floating "Done" accessory
+              // bar that the sheet doesn't account for. The Add/Save button submits instead.
               keyboardType="number-pad"
-              returnKeyType="done"
-              onSubmitEditing={handleSubmit}
               onFocus={() => setFocusedField(Field.Amount)}
               onBlur={() => setFocusedField(null)}
             />
