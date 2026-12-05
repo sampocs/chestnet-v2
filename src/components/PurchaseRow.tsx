@@ -14,6 +14,7 @@ export const ROW_GAP = 6;
 export const ROW_RADIUS = 14;
 
 const LONG_PRESS_MS = 300;
+const TAP_MAX_DISTANCE = 10;
 const DRAGGING_SOURCE_OPACITY = 0.3;
 
 interface PurchaseRowProps {
@@ -33,7 +34,8 @@ export const PurchaseRow = memo(function PurchaseRow({
   const { colors } = useTheme();
   const pressed = useSharedValue(0);
 
-  // Hold 300ms to drag; a quick tap only wins once the long-press pan has failed.
+  // Hold 300ms to drag; a quick tap only wins once the long-press pan has failed, and the tap
+  // itself fails once the finger moves past TAP_MAX_DISTANCE so scroll flicks never open the sheet.
   const gesture = useMemo(() => {
     const drag = Gesture.Pan()
       .activateAfterLongPress(LONG_PRESS_MS)
@@ -48,6 +50,7 @@ export const PurchaseRow = memo(function PurchaseRow({
         dragHandlers.end(success);
       });
     const tap = Gesture.Tap()
+      .maxDistance(TAP_MAX_DISTANCE)
       .onBegin(() => {
         pressed.value = 1;
       })

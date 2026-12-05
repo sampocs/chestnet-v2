@@ -62,6 +62,7 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
 
   // Geometry captured when the drag starts (window coordinates unless noted).
   const isDragging = useSharedValue(false);
+  const isSettling = useSharedValue(false);
   const draggedId = useSharedValue('');
   const listTop = useSharedValue(0);
   const listHeight = useSharedValue(0);
@@ -166,6 +167,10 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
   const handlers = useMemo<DayDragHandlers>(() => {
     const start = (purchase: Purchase, absoluteX: number, absoluteY: number, x: number, y: number) => {
       'worklet';
+      // Ignore a new lift while the previous drop is still settling: its finishDrag would
+      // otherwise clear this drag's state and stop the frame callback.
+      if (isDragging.value || isSettling.value) return;
+
       const list = measure(scrollRef);
       const root = measure(rootRef);
       if (!list || !root) return;
@@ -205,6 +210,7 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       'worklet';
       if (!isDragging.value) return;
       isDragging.value = false;
+      isSettling.value = true;
 
       // A different day settles the copy into that day's drop slot (the last row position);
       // anything else floats it back to where it started.
@@ -221,6 +227,7 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       lift.value = withTiming(0, { duration: SETTLE_MS });
       overlayX.value = withTiming(rowLeft.value, { duration: SETTLE_MS });
       overlayY.value = withTiming(destinationY, { duration: SETTLE_MS }, () => {
+        isSettling.value = false;
         scheduleOnRN(finishDrag, draggedId.value, date);
       });
     };
@@ -229,7 +236,7 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
   }, [
     scrollRef, rootRef, listTop, listHeight, rootTop, rootLeft, touchX, touchY, rowLeft, rowWidth,
     originContentY, scrollOffset, overlayX, overlayY, fingerY, sourceIndex, targetIndex, weekDatesValue,
-    lift, isDragging, draggedId, sectionLayouts, beginDrag, finishDrag, hapticSuccess, listPaddingHorizontal,
+    lift, isDragging, isSettling, draggedId, sectionLayouts, beginDrag, finishDrag, hapticSuccess, listPaddingHorizontal,
   ]);
 
   const overlayStyle = useAnimatedStyle(() => ({
