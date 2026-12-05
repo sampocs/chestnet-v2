@@ -6,6 +6,7 @@ const haptics = {
   success: () =>
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
   light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+  selection: () => Haptics.selectionAsync(),
 };
 
 export function useHaptics() {
