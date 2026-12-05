@@ -1,15 +1,18 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatDollars } from '../utils/currency';
-import { formatMonthShort } from '../utils/dates';
+import { formatMonthLong, formatMonthShort } from '../utils/dates';
+import { useChartScrub } from '../hooks/useChartScrub';
 import type { MonthTotal, MonthlyAverage } from '../types';
 
 const CHART_HEIGHT = 84;
 const MIN_BAR_HEIGHT = 2;
 const LABEL_HEIGHT = 18;
 const BAR_GAP = 8;
+const UNSELECTED_BAR_OPACITY = 0.35;
 
 interface MonthlySummaryCardProps {
   average: MonthlyAverage;
@@ -18,47 +21,59 @@ interface MonthlySummaryCardProps {
 }
 
 // Monthly average split into Everyday / Extraneous tiles, plus a stacked bar per recent month.
+// Hold and slide across the chart to scrub: the header and tiles swap to the month under the finger.
 export function MonthlySummaryCard({ average, chartMonths, currentMonth }: MonthlySummaryCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const scrub = useChartScrub(chartMonths.length, BAR_GAP);
+
+  // While scrubbing, the selected month's figures stand in for the averages.
+  const selectedMonth = scrub.selectedIndex === null ? null : chartMonths[scrub.selectedIndex];
+  const headerCaption = selectedMonth ? formatMonthLong(selectedMonth.month, `${currentMonth}-01`) : 'Monthly average';
+  const shown = selectedMonth ?? average;
 
   const scaleMax = Math.max(...chartMonths.map((month) => month.total), 1);
 
   return (
     <View style={styles.card}>
-      <Text style={styles.caption}>Monthly average</Text>
-      <Text style={styles.average}>{formatDollars(Math.round(average.total))}</Text>
+      <Text style={styles.caption}>{headerCaption}</Text>
+      <Text style={styles.average}>{formatDollars(Math.round(shown.total))}</Text>
 
       <View style={styles.tiles}>
         <View style={styles.tile}>
           <Text style={styles.tileCaption}>Everyday</Text>
-          <Text style={styles.tileValue}>{formatDollars(Math.round(average.everyday))}</Text>
+          <Text style={styles.tileValue}>{formatDollars(Math.round(shown.everyday))}</Text>
         </View>
         <View style={styles.tile}>
           <Text style={[styles.tileCaption, styles.extraneousCaption]}>Extraneous</Text>
-          <Text style={styles.tileValue}>{formatDollars(Math.round(average.extraneous))}</Text>
+          <Text style={styles.tileValue}>{formatDollars(Math.round(shown.extraneous))}</Text>
         </View>
       </View>
 
-      <View style={styles.chart}>
-        {chartMonths.map((month) => {
-          const barHeight = Math.max((month.total / scaleMax) * CHART_HEIGHT, MIN_BAR_HEIGHT);
-          // Segments share the bar's height by their share of the month's total.
-          const extraneousHeight = month.total > 0 ? (month.extraneous / month.total) * barHeight : 0;
-          const everydayColor = month.month === currentMonth ? colors.dotFilled : colors.chartBar;
-          return (
-            <View key={month.month} style={styles.column}>
-              <View style={[styles.bar, { height: barHeight }]}>
-                {extraneousHeight > 0 && (
-                  <View style={{ height: extraneousHeight, backgroundColor: colors.extraneous }} />
-                )}
-                <View style={{ flex: 1, backgroundColor: everydayColor }} />
+      <GestureDetector gesture={scrub.gesture}>
+        <View style={styles.chart} onLayout={scrub.onLayout}>
+          {chartMonths.map((month, index) => {
+            const isDimmed = scrub.selectedIndex !== null && scrub.selectedIndex !== index;
+            const barHeight = Math.max((month.total / scaleMax) * CHART_HEIGHT, MIN_BAR_HEIGHT);
+            // Segments share the bar's height by their share of the month's total.
+            const extraneousHeight = month.total > 0 ? (month.extraneous / month.total) * barHeight : 0;
+            const everydayColor = month.month === currentMonth ? colors.dotFilled : colors.chartBar;
+            return (
+              <View key={month.month} style={styles.column}>
+                <View style={[styles.bar, { height: barHeight }, isDimmed && styles.dimmedBar]}>
+                  {extraneousHeight > 0 && (
+                    <View style={{ height: extraneousHeight, backgroundColor: colors.extraneous }} />
+                  )}
+                  <View style={{ flex: 1, backgroundColor: everydayColor }} />
+                </View>
+                <Text style={[styles.barLabel, scrub.selectedIndex === index && styles.selectedBarLabel]}>
+                  {formatMonthShort(month.month)}
+                </Text>
               </View>
-              <Text style={styles.barLabel}>{formatMonthShort(month.month)}</Text>
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      </GestureDetector>
 
       <View style={styles.legend}>
         <View style={styles.legendItem}>
@@ -97,6 +112,13 @@ function makeStyles(colors: Colors) {
       color: colors.textPrimary,
       fontVariant: tabularNums,
       marginTop: 2,
+    },
+    dimmedBar: {
+      opacity: UNSELECTED_BAR_OPACITY,
+    },
+    selectedBarLabel: {
+      color: colors.textPrimary,
+      fontFamily: 'Inter_600SemiBold',
     },
     tiles: {
       flexDirection: 'row',
