@@ -30,23 +30,29 @@ const TAP_MAX_DISTANCE = 10;
 const HIGHLIGHT_MAX_MS = 500;
 const DRAGGING_SOURCE_OPACITY = 0.3;
 
-interface PurchaseRowProps {
+// Rows are draggable by default (the Everyday week list); `draggable: false` rows are tap-only
+// and need no drag wiring.
+type DragProps =
+  | { draggable?: true; dragHandlers: DayDragHandlers; isDragSource: boolean }
+  | { draggable: false; dragHandlers?: undefined; isDragSource?: undefined };
+
+type PurchaseRowProps = DragProps & {
   purchase: Purchase;
   onPress: (purchase: Purchase) => void;
-  dragHandlers: DayDragHandlers;
-  isDragSource: boolean;
   isFirst: boolean;
   isLast: boolean;
-}
+  subtitle?: string; // a second line under the name, e.g. the date on Extraneous
+};
 
 // Memoized with stable callbacks, so tapping or dragging one row never re-renders the others.
 export const PurchaseRow = memo(function PurchaseRow({
   purchase,
   onPress,
   dragHandlers,
-  isDragSource,
+  isDragSource = false,
   isFirst,
   isLast,
+  subtitle,
 }: PurchaseRowProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -54,7 +60,26 @@ export const PurchaseRow = memo(function PurchaseRow({
 
   // Hold 300ms to drag; a quick tap only wins once the long-press pan has failed, and the tap
   // itself fails once the finger moves past TAP_MAX_DISTANCE so scroll flicks never open the sheet.
+  // Rows without drag handlers are tap-only.
   const gesture = useMemo(() => {
+    const tap = Gesture.Tap()
+      .maxDistance(TAP_MAX_DISTANCE)
+      .onBegin(() => {
+        // A fresh touch while a drag is still lifted means that drag lost its end event.
+        dragHandlers?.abandonStale();
+        pressed.value = withSequence(
+          withTiming(1, { duration: 0 }),
+          withDelay(HIGHLIGHT_MAX_MS, withTiming(0, { duration: 0 })),
+        );
+      })
+      .onEnd((_event, success) => {
+        if (success) scheduleOnRN(onPress, purchase);
+      })
+      .onFinalize(() => {
+        pressed.value = 0;
+      });
+    if (!dragHandlers) return tap;
+
     const drag = Gesture.Pan()
       .activateAfterLongPress(LONG_PRESS_MS)
       .onStart((event) => {
@@ -71,22 +96,6 @@ export const PurchaseRow = memo(function PurchaseRow({
       .onFinalize(() => {
         pressed.value = 0;
         dragHandlers.end(purchase.id, false);
-      });
-    const tap = Gesture.Tap()
-      .maxDistance(TAP_MAX_DISTANCE)
-      .onBegin(() => {
-        // A fresh touch while a drag is still lifted means that drag lost its end event.
-        dragHandlers.abandonStale();
-        pressed.value = withSequence(
-          withTiming(1, { duration: 0 }),
-          withDelay(HIGHLIGHT_MAX_MS, withTiming(0, { duration: 0 })),
-        );
-      })
-      .onEnd((_event, success) => {
-        if (success) scheduleOnRN(onPress, purchase);
-      })
-      .onFinalize(() => {
-        pressed.value = 0;
       });
     return Gesture.Exclusive(drag, tap);
   }, [purchase, onPress, dragHandlers, pressed]);
@@ -107,7 +116,7 @@ export const PurchaseRow = memo(function PurchaseRow({
         ]}
       >
         {!isFirst && <View style={styles.divider} />}
-        <RowContent purchase={purchase} styles={styles} />
+        <RowContent purchase={purchase} subtitle={subtitle} styles={styles} />
       </Animated.View>
     </GestureDetector>
   );
@@ -144,20 +153,38 @@ function PurchaseTile({ name, styles, colors }: { name: string; styles: ReturnTy
   );
 }
 
-function RowContent({ purchase, styles }: { purchase: Purchase; styles: ReturnType<typeof makeStyles> }) {
+interface RowContentProps {
+  purchase: Purchase;
+  subtitle?: string;
+  styles: ReturnType<typeof makeStyles>;
+}
+
+function RowContent({ purchase, subtitle, styles }: RowContentProps) {
   const { colors } = useTheme();
+  const name = (
+    <Text style={[styles.name, subtitle && styles.stackedName]} numberOfLines={1}>
+      {purchase.name}
+    </Text>
+  );
   return (
     <>
       <PurchaseTile name={purchase.name} styles={styles} colors={colors} />
-      <Text style={styles.name} numberOfLines={1}>
-        {purchase.name}
-      </Text>
+      {subtitle ? (
+        <View style={styles.nameStack}>
+          {name}
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        </View>
+      ) : (
+        name
+      )}
       <Text style={styles.amount}>{formatDollars(purchase.amount)}</Text>
     </>
   );
 }
 
-// One white card holding all of a day's rows, outlined in soft green.
+// One white card holding a group of rows (a day on Everyday, a month on Extraneous), outlined in soft green.
 export function DayCard({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -231,6 +258,21 @@ function makeStyles(colors: Colors) {
       color: colors.textPrimary,
       flex: 1,
       marginRight: spacing.md,
+    },
+    // Takes the name's place (flex + margin) when there's a subtitle; the name then sizes to its text.
+    nameStack: {
+      flex: 1,
+      marginRight: spacing.md,
+    },
+    stackedName: {
+      flex: 0,
+      marginRight: 0,
+    },
+    subtitle: {
+      ...typography.caption,
+      fontSize: 12,
+      color: colors.textTertiary,
+      marginTop: 1,
     },
     amount: {
       ...typography.bodyStrong,

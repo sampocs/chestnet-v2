@@ -16,7 +16,7 @@ import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '
 import { UndoToast } from '../components/UndoToast';
 import { useDayDrag } from '../hooks/useDayDrag';
 import { useHaptics } from '../hooks/useHaptics';
-import type { Purchase } from '../types';
+import { Bucket, type Purchase } from '../types';
 
 const LIST_PADDING_HORIZONTAL = spacing.md;
 const FAB_SIZE = 58;
@@ -33,10 +33,11 @@ const SECTION_TRANSITION = LinearTransition.duration(200);
 // enough for the last row to scroll fully into view.
 const LIST_PADDING_BOTTOM = FAB_BOTTOM + FAB_SIZE + spacing.md;
 
-interface DeletedPurchase {
-  weekStart: string;
-  purchase: Purchase;
-  index: number;
+// What the undo toast offers to reverse: a delete, an add to Extraneous, or a move to Extraneous.
+interface PendingUndo {
+  purchaseId: string;
+  message: string;
+  undo: () => void;
 }
 
 export default function PurchasesScreen() {
@@ -49,7 +50,7 @@ export default function PurchasesScreen() {
   const sheetRef = useRef<PurchaseSheetHandle>(null);
 
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [deleted, setDeleted] = useState<DeletedPurchase | null>(null);
+  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
 
   const week = data.weeks[currentWeekStart];
@@ -71,10 +72,10 @@ export default function PurchasesScreen() {
     dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart: currentWeekStart });
   }, [currentWeekStart, dispatch]);
 
-  // Changing weeks closes the sheet and drops any pending undo (that deletion stays deleted).
+  // Changing weeks closes the sheet and drops any pending undo (that deletion or move stays done).
   const changeWeek = useCallback((weekStart: string) => {
     sheetRef.current?.close();
-    setDeleted(null);
+    setPendingUndo(null);
     setCurrentWeekStart(weekStart);
   }, []);
 
@@ -168,20 +169,55 @@ export default function PurchasesScreen() {
   const handleDelete = useCallback(
     (purchase: Purchase) => {
       const index = purchases.findIndex((p) => p.id === purchase.id);
-      dispatch({ type: 'DELETE_PURCHASE', weekStart: currentWeekStart, purchaseId: purchase.id });
+      const weekStart = currentWeekStart;
+      dispatch({ type: 'DELETE_PURCHASE', weekStart, purchaseId: purchase.id });
       haptics.impact();
-      setDeleted({ weekStart: currentWeekStart, purchase, index });
+      setPendingUndo({
+        purchaseId: purchase.id,
+        message: `Deleted ${purchase.name}`,
+        undo: () => dispatch({ type: 'RESTORE_PURCHASE', weekStart, purchase, index }),
+      });
+    },
+    [dispatch, currentWeekStart, haptics, purchases],
+  );
+
+  // Airplane button while adding: the new purchase goes straight to Extraneous, on the selected day.
+  const handleAddToExtraneous = useCallback(
+    ({ name, amount, date }: NewPurchaseInput) => {
+      const purchase: Purchase = { id: Crypto.randomUUID(), name, amount, date };
+      dispatch({ type: 'ADD_EXTRANEOUS', purchase });
+      haptics.success();
+      setPendingUndo({
+        purchaseId: purchase.id,
+        message: 'Moved to Extraneous',
+        undo: () => dispatch({ type: 'DELETE_EXTRANEOUS', purchaseId: purchase.id }),
+      });
+    },
+    [dispatch, haptics],
+  );
+
+  // Airplane button while editing: the edits are saved as part of the move; Undo moves the original back.
+  const handleMoveToExtraneous = useCallback(
+    (edited: Purchase) => {
+      const original = purchases.find((p) => p.id === edited.id);
+      if (!original) return;
+      dispatch({ type: 'MOVE_TO_EXTRANEOUS', weekStart: currentWeekStart, purchaseId: edited.id, purchase: edited });
+      haptics.success();
+      setPendingUndo({
+        purchaseId: edited.id,
+        message: 'Moved to Extraneous',
+        undo: () => dispatch({ type: 'MOVE_TO_EVERYDAY', purchaseId: edited.id, purchase: original }),
+      });
     },
     [dispatch, currentWeekStart, haptics, purchases],
   );
 
   const handleUndo = useCallback(() => {
-    if (!deleted) return;
-    dispatch({ type: 'RESTORE_PURCHASE', ...deleted });
-    setDeleted(null);
-  }, [dispatch, deleted]);
+    pendingUndo?.undo();
+    setPendingUndo(null);
+  }, [pendingUndo]);
 
-  const dismissToast = useCallback(() => setDeleted(null), []);
+  const dismissToast = useCallback(() => setPendingUndo(null), []);
 
   const handleMove = useCallback(
     (purchaseId: string, date: string) => {
@@ -265,6 +301,7 @@ export default function PurchasesScreen() {
       </Animated.ScrollView>
 
       <Pressable
+        testID="everyday-add"
         style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         onPress={handleFabPress}
       >
@@ -272,10 +309,10 @@ export default function PurchasesScreen() {
         <View style={styles.fabPlusVertical} />
       </Pressable>
 
-      {deleted && (
+      {pendingUndo && (
         <UndoToast
-          key={deleted.purchase.id}
-          message={`Deleted ${deleted.purchase.name}`}
+          key={pendingUndo.purchaseId}
+          message={pendingUndo.message}
           onUndo={handleUndo}
           onDismiss={dismissToast}
           style={styles.toast}
@@ -290,10 +327,13 @@ export default function PurchasesScreen() {
 
       <PurchaseSheet
         ref={sheetRef}
+        bucket={Bucket.Everyday}
         weekDates={weekDates}
         onAdd={handleAdd}
         onSave={handleSave}
         onDelete={handleDelete}
+        onAddToOther={handleAddToExtraneous}
+        onMoveToOther={handleMoveToExtraneous}
       />
     </Animated.View>
   );
