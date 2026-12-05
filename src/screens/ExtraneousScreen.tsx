@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, FlatList, Text, Pressable, StyleSheet } from 'react-native';
+import { View, FlatList, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
@@ -13,15 +13,15 @@ import { ExtraneousSummaryCard } from '../components/ExtraneousSummaryCard';
 import { PurchaseRow, DayCard } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
 import { UndoToast } from '../components/UndoToast';
+import { AddFab, FAB_BOTTOM, FAB_RIGHT, FAB_SIZE } from '../components/AddFab';
 import { useHaptics } from '../hooks/useHaptics';
 import { Bucket, type Purchase } from '../types';
 
 const CHART_MONTH_COUNT = 6;
-const ADD_BUTTON_SIZE = 36;
 const TOAST_HEIGHT = 48;
 
-// The list scrolls clear of the undo toast pinned above the tab bar.
-const LIST_PADDING_BOTTOM = spacing.md + TOAST_HEIGHT + spacing.md;
+// The list scrolls clear of the floating + (the undo toast sits beside it, so it needs no extra room).
+const LIST_PADDING_BOTTOM = FAB_BOTTOM + FAB_SIZE + spacing.md;
 
 // What the undo toast offers to reverse: a delete, an add to Everyday, or a move to Everyday.
 interface PendingUndo {
@@ -141,14 +141,6 @@ export default function ExtraneousScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.titleRow}>
         <Text style={styles.title}>Extraneous</Text>
-        <Pressable
-          testID="extraneous-add"
-          onPress={handleAddPress}
-          hitSlop={8}
-          style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
-        >
-          <Ionicons name="add" size={22} color="#FFFFFF" />
-        </Pressable>
       </View>
 
       {monthGroups.length === 0 ? (
@@ -199,6 +191,8 @@ export default function ExtraneousScreen() {
         />
       )}
 
+      <AddFab testID="extraneous-add" onPress={handleAddPress} />
+
       {pendingUndo && (
         <UndoToast
           key={pendingUndo.purchaseId}
@@ -233,24 +227,12 @@ function makeStyles(colors: Colors) {
     titleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       paddingHorizontal: 20,
       paddingTop: spacing.sm,
     },
     title: {
       ...typography.title,
       color: colors.textPrimary,
-    },
-    addButton: {
-      width: ADD_BUTTON_SIZE,
-      height: ADD_BUTTON_SIZE,
-      borderRadius: ADD_BUTTON_SIZE / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.primary,
-    },
-    addButtonPressed: {
-      transform: [{ scale: 0.93 }],
     },
     listContent: {
       paddingHorizontal: spacing.md,
@@ -292,11 +274,12 @@ function makeStyles(colors: Colors) {
       marginTop: spacing.xs,
       textAlign: 'center',
     },
+    // Sits left of the floating +, vertically centred on it, matching Everyday.
     toast: {
       position: 'absolute',
       left: spacing.md,
-      right: spacing.md,
-      bottom: spacing.md,
+      right: FAB_RIGHT + FAB_SIZE + spacing.sm,
+      bottom: FAB_BOTTOM + (FAB_SIZE - TOAST_HEIGHT) / 2,
     },
   });
 }

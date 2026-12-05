@@ -103,7 +103,7 @@ export default function HistoryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <Text style={styles.title}>History</Text>
+      <Text style={styles.title}>Trends</Text>
 
       <View style={styles.segments}>
         {[

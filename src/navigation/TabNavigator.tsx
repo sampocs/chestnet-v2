@@ -37,7 +37,7 @@ export default function TabNavigator() {
           tabBarLabel: 'Everyday',
           tabBarButtonTestID: 'tab-everyday',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="receipt-outline" size={size} color={color} />
+            <Ionicons name="wallet-outline" size={size} color={color} />
           ),
         }}
       />
@@ -55,9 +55,10 @@ export default function TabNavigator() {
         name="History"
         component={HistoryScreen}
         options={{
+          title: 'Trends',
           tabBarButtonTestID: 'tab-history',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="time-outline" size={size} color={color} />
+            <Ionicons name="stats-chart-outline" size={size} color={color} />
           ),
         }}
       />

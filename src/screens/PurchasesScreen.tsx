@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,16 +14,12 @@ import { DayHeader } from '../components/DayHeader';
 import { PurchaseRow, PurchaseCard, DayCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
 import { UndoToast } from '../components/UndoToast';
+import { AddFab, FAB_BOTTOM, FAB_RIGHT, FAB_SIZE } from '../components/AddFab';
 import { useDayDrag } from '../hooks/useDayDrag';
 import { useHaptics } from '../hooks/useHaptics';
 import { Bucket, type Purchase } from '../types';
 
 const LIST_PADDING_HORIZONTAL = spacing.md;
-const FAB_SIZE = 58;
-const FAB_RIGHT = 20;
-const FAB_BOTTOM = 20;
-const FAB_PLUS_LENGTH = 16;
-const FAB_PLUS_THICKNESS = 2.4;
 const TOAST_HEIGHT = 48;
 
 // Sections glide when rows or the drop slot come and go, so a dropped row slides from the slot into place.
@@ -301,14 +297,7 @@ export default function PurchasesScreen() {
         })}
       </Animated.ScrollView>
 
-      <Pressable
-        testID="everyday-add"
-        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-        onPress={handleFabPress}
-      >
-        <View style={styles.fabPlusHorizontal} />
-        <View style={styles.fabPlusVertical} />
-      </Pressable>
+      <AddFab testID="everyday-add" onPress={handleFabPress} />
 
       {pendingUndo && (
         <UndoToast
@@ -375,38 +364,6 @@ function makeStyles(colors: Colors) {
       shadowOffset: { width: 0, height: 18 },
       shadowOpacity: 0.18,
       shadowRadius: 20,
-    },
-    fab: {
-      position: 'absolute',
-      right: FAB_RIGHT,
-      bottom: FAB_BOTTOM,
-      width: FAB_SIZE,
-      height: FAB_SIZE,
-      borderRadius: FAB_SIZE / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.primary,
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.32,
-      shadowRadius: 12,
-    },
-    fabPressed: {
-      transform: [{ scale: 0.93 }],
-    },
-    fabPlusHorizontal: {
-      position: 'absolute',
-      width: FAB_PLUS_LENGTH,
-      height: FAB_PLUS_THICKNESS,
-      borderRadius: FAB_PLUS_THICKNESS / 2,
-      backgroundColor: '#FFFFFF',
-    },
-    fabPlusVertical: {
-      position: 'absolute',
-      width: FAB_PLUS_THICKNESS,
-      height: FAB_PLUS_LENGTH,
-      borderRadius: FAB_PLUS_THICKNESS / 2,
-      backgroundColor: '#FFFFFF',
     },
     // Sits left of the FAB, vertically centred on it, just above the tab bar.
     toast: {
