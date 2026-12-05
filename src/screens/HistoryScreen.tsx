@@ -1,21 +1,30 @@
 import React, { useMemo } from 'react';
 import { View, FlatList, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, typography, spacing, radii, shadows } from '../constants/theme';
+import { Colors, typography, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
-import { getWeekEnd, getWeekStart } from '../utils/dates';
-import { formatDollars } from '../utils/currency';
+import { formatMonthName, getWeekEnd, getWeekStart } from '../utils/dates';
 import { WeekHistoryRow } from '../components/WeekHistoryRow';
+import { HistorySummaryCard } from '../components/HistorySummaryCard';
 import type { WeekSummary } from '../types';
+
+const CHART_WEEK_COUNT = 8;
+
+interface MonthGroup {
+  key: string; // YYYY-MM
+  title: string;
+  weeks: WeekSummary[];
+}
 
 export default function HistoryScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { data } = useAppContext();
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const currentWeekStart = getWeekStart(new Date());
 
@@ -44,36 +53,78 @@ export default function HistoryScreen() {
     return Math.round(total / summaries.length);
   }, [summaries]);
 
+  // The current week always exists (often empty), so "no history" means nothing has been logged yet.
+  const hasAnyPurchases = useMemo(
+    () => Object.values(data.weeks).some((week) => week.purchases.length > 0),
+    [data.weeks],
+  );
+
+  const underBudgetCount = summaries.filter((summary) => !summary.isOverBudget).length;
+
+  // The chart shows the most recent weeks, oldest on the left.
+  const chartWeeks = useMemo(() => summaries.slice(0, CHART_WEEK_COUNT).reverse(), [summaries]);
+
+  // Weeks are filed under the month they start in; summaries are already newest first.
+  const monthGroups: MonthGroup[] = useMemo(() => {
+    const groups: MonthGroup[] = [];
+    for (const summary of summaries) {
+      const key = summary.startDate.slice(0, 7);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) {
+        last.weeks.push(summary);
+      } else {
+        groups.push({ key, title: formatMonthName(summary.startDate), weeks: [summary] });
+      }
+    }
+    return groups;
+  }, [summaries]);
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <Text style={styles.title}>History</Text>
 
-      {summaries.length === 0 ? (
+      {!hasAnyPurchases ? (
         <View style={styles.emptyState}>
+          <View style={styles.emptyIcon}>
+            <Ionicons name="bar-chart-outline" size={26} color={colors.primaryText} />
+          </View>
           <Text style={styles.emptyStateText}>No history yet</Text>
           <Text style={styles.emptyStateSubtext}>
-            Your weekly spending will appear here
+            Log a purchase and your weeks will show up here
           </Text>
         </View>
       ) : (
         <FlatList
-          data={summaries}
-          keyExtractor={(item) => item.startDate}
+          data={monthGroups}
+          keyExtractor={(group) => group.key}
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
-            <View style={styles.averageContainer}>
-              <Text style={styles.averageLabel}>Weekly Average</Text>
-              <Text style={styles.averageValue}>
-                {formatDollars(weeklyAverage)}
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <WeekHistoryRow
-              summary={item}
-              isCurrent={item.startDate === currentWeekStart}
-              onPress={() => navigation.navigate('Purchases', { weekStart: item.startDate })}
+            <HistorySummaryCard
+              average={weeklyAverage}
+              underCount={underBudgetCount}
+              weekCount={summaries.length}
+              chartWeeks={chartWeeks}
+              slotCount={CHART_WEEK_COUNT}
+              currentWeekStart={currentWeekStart}
+              referenceBudget={data.defaultBudget}
             />
+          }
+          renderItem={({ item: group }) => (
+            <View>
+              <Text style={styles.monthTitle}>{group.title}</Text>
+              <View style={styles.monthCard}>
+                {group.weeks.map((week, index) => (
+                  <WeekHistoryRow
+                    key={week.startDate}
+                    summary={week}
+                    isCurrent={week.startDate === currentWeekStart}
+                    isFirst={index === 0}
+                    isLast={index === group.weeks.length - 1}
+                    onPress={() => navigation.navigate('Purchases', { weekStart: week.startDate })}
+                  />
+                ))}
+              </View>
+            </View>
           )}
         />
       )}
@@ -81,55 +132,63 @@ export default function HistoryScreen() {
   );
 }
 
-function makeStyles(colors: Colors, isDark: boolean) {
-  const lightShadow = isDark ? {} : shadows.card;
-
+function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
     },
     title: {
-      ...typography.heading,
+      ...typography.title,
       color: colors.textPrimary,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
+      paddingHorizontal: 20,
+      paddingTop: spacing.sm,
     },
     listContent: {
       paddingHorizontal: spacing.md,
       paddingBottom: spacing.xxl,
     },
-    averageContainer: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.lg,
-      padding: spacing.lg,
-      marginBottom: spacing.md,
-      alignItems: 'center',
-      ...lightShadow,
-    },
-    averageLabel: {
+    monthTitle: {
       ...typography.caption,
+      fontFamily: 'Inter_600SemiBold',
       color: colors.textSecondary,
-      marginBottom: spacing.xs,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      marginTop: 22,
+      marginBottom: spacing.sm,
+      marginHorizontal: spacing.xs,
     },
-    averageValue: {
-      ...typography.displayLarge,
-      color: colors.textPrimary,
+    monthCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
     emptyState: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      paddingHorizontal: spacing.xl,
+      paddingBottom: 80,
+    },
+    emptyIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.primaryMuted,
+      marginBottom: 14,
     },
     emptyStateText: {
-      ...typography.subheading,
-      color: colors.textSecondary,
+      ...typography.bodyStrong,
+      color: colors.textPrimary,
     },
     emptyStateSubtext: {
       ...typography.caption,
       color: colors.textTertiary,
       marginTop: spacing.xs,
+      textAlign: 'center',
     },
   });
 }

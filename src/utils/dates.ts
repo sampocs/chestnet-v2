@@ -38,6 +38,26 @@ export function formatWeekRange(weekStart: string): string {
   return `${formatShortDate(weekStart)} \u2013 ${formatShortDate(end)}`;
 }
 
+// "Jan 25 – 31", or "Dec 28 – Jan 3" when the week crosses a month.
+export function formatWeekRangeShort(weekStart: string): string {
+  const start = parseDate(weekStart);
+  const end = parseDate(getWeekEnd(weekStart));
+  const endLabel = start.getMonth() === end.getMonth() ? String(end.getDate()) : formatShortDate(getWeekEnd(weekStart));
+  return `${formatShortDate(weekStart)} \u2013 ${endLabel}`;
+}
+
+// "November" (or "November 2025" outside the current year): the month a week is filed under on History.
+export function formatMonthName(weekStart: string): string {
+  const date = parseDate(weekStart);
+  const isThisYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString('en-US', isThisYear ? { month: 'long' } : { month: 'long', year: 'numeric' });
+}
+
+// Day of the month as a number string, e.g. "29".
+export function formatDayOfMonth(dateStr: string): string {
+  return String(parseDate(dateStr).getDate());
+}
+
 export function getDayName(dateStr: string): string {
   const d = parseDate(dateStr);
   return d.toLocaleDateString('en-US', { weekday: 'long' });

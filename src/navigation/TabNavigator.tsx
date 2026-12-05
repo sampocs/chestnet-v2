@@ -19,17 +19,13 @@ export default function TabNavigator() {
         tabBarInactiveTintColor: colors.textTertiary,
         tabBarStyle: {
           backgroundColor: colors.tabBarBg,
-          borderTopColor: colors.border,
+          borderTopColor: colors.hairline,
           borderTopWidth: 0.5,
           height: 88,
           paddingBottom: 28,
           paddingTop: 12,
         },
-        tabBarLabelStyle: {
-          fontSize: typography.footnote.fontSize,
-          fontWeight: '500',
-          letterSpacing: 0.2,
-        },
+        tabBarLabelStyle: typography.tab,
       }}
     >
       <Tab.Screen

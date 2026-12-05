@@ -1,31 +1,48 @@
 export const lightColors = {
   // Backgrounds
-  background: '#EBEBF0',
+  background: '#F5F6F8',
   surface: '#FFFFFF',
-  surfaceHover: '#E2E2E7',
+  surfaceHover: '#F0F1F4',
 
   // Primary accent
-  primary: '#10B981',
-  primaryMuted: '#10B9811A',
+  primary: '#0FA56C',
+  primaryText: '#07774C',
+  primaryMuted: '#E2F4EA',
+  todayText: '#07945E',
+
+  // Progress bar + day dots
+  progressStart: '#5EDBA5',
+  progressEnd: '#0A9A63',
+  dotFilled: '#10B077',
+  dotFuture: '#B7E6CF',
+  track: '#E4E6EA',
+  historyTrack: '#EEF0F2',
 
   // Text hierarchy
-  textPrimary: '#1A1A1E',
-  textSecondary: '#6B7280',
-  textTertiary: '#A0AAB8',
+  textPrimary: '#0B0C0F',
+  textSecondary: '#5B6070',
+  textTertiary: '#9095A1',
 
   // Semantic
-  success: '#0EA572',
-  successMuted: '#0EA5721A',
-  danger: '#E8445A',
-  dangerMuted: '#E8445A1A',
+  danger: '#D93C42',
+  dangerMuted: '#FDECEC',
+  overBar: '#E5484D',
 
   // Structural
-  border: '#E2E8F0',
-  inputBg: '#F2F2F7',
-  tabBarBg: '#FFFFFF',
-} as const;
+  hairline: 'rgba(11,12,15,0.05)',
+  inputBg: '#F3F4F6',
+  scrim: 'rgba(11,12,15,0.28)',
+  dropBorder: '#7FD3AE',
+  dropBg: 'rgba(16,176,119,0.06)',
+  divider: 'rgba(11,12,15,0.08)',
+  cardBorder: 'rgba(16,176,119,0.35)',
+  chartBar: '#7FD3AE',
+  tabBarBg: 'rgba(250,250,252,0.88)',
+};
 
-export const darkColors = {
+export type Colors = typeof lightColors;
+
+export const darkColors: Colors = {
   // Backgrounds
   background: '#0D0F17',
   surface: '#1E2235',
@@ -33,7 +50,17 @@ export const darkColors = {
 
   // Primary accent
   primary: '#10B981',
-  primaryMuted: '#10B9811A',
+  primaryText: '#34D399',
+  primaryMuted: 'rgba(16,185,129,0.15)',
+  todayText: '#34D399',
+
+  // Progress bar + day dots
+  progressStart: '#34D399',
+  progressEnd: '#10B981',
+  dotFilled: '#10B981',
+  dotFuture: '#2F5E4A',
+  track: '#323745',
+  historyTrack: '#2A2F42',
 
   // Text hierarchy
   textPrimary: '#F0F0F3',
@@ -41,64 +68,38 @@ export const darkColors = {
   textTertiary: '#848B9E',
 
   // Semantic
-  success: '#34D399',
-  successMuted: '#34D3991A',
   danger: '#F082A0',
-  dangerMuted: '#F082A01A',
+  dangerMuted: 'rgba(240,130,160,0.15)',
+  overBar: '#F0647E',
 
   // Structural
-  border: '#323745',
+  hairline: 'rgba(255,255,255,0.06)',
   inputBg: '#1A1E2B',
-  tabBarBg: '#111420',
-} as const;
+  scrim: 'rgba(0,0,0,0.5)',
+  dropBorder: 'rgba(16,185,129,0.55)',
+  dropBg: 'rgba(16,185,129,0.08)',
+  divider: 'rgba(255,255,255,0.08)',
+  cardBorder: 'rgba(16,185,129,0.4)',
+  chartBar: 'rgba(16,185,129,0.45)',
+  tabBarBg: 'rgba(17,20,32,0.92)',
+};
 
-export type Colors = typeof lightColors;
-
+// Each entry names the exact Inter face; React Native can't combine a custom
+// fontFamily with fontWeight. Money values add fontVariant tabular-nums at the call site.
 export const typography = {
-  displayLarge: {
-    fontSize: 36,
-    fontWeight: '700' as const,
-    letterSpacing: -0.5,
-    lineHeight: 44,
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: '600' as const,
-    letterSpacing: -0.3,
-    lineHeight: 32,
-  },
-  subheading: {
-    fontSize: 17,
-    fontWeight: '600' as const,
-    letterSpacing: -0.2,
-    lineHeight: 24,
-  },
-  body: {
-    fontSize: 17,
-    fontWeight: '400' as const,
-    letterSpacing: -0.1,
-    lineHeight: 24,
-  },
-  bodyMono: {
-    fontSize: 17,
-    fontWeight: '500' as const,
-    letterSpacing: 0,
-    lineHeight: 24,
-    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
-  },
-  caption: {
-    fontSize: 13,
-    fontWeight: '500' as const,
-    letterSpacing: 0.1,
-    lineHeight: 18,
-  },
-  footnote: {
-    fontSize: 11,
-    fontWeight: '400' as const,
-    letterSpacing: 0.2,
-    lineHeight: 16,
-  },
+  displayLarge: { fontFamily: 'Inter_700Bold', fontSize: 56, letterSpacing: -2.2 },
+  display: { fontFamily: 'Inter_700Bold', fontSize: 48, letterSpacing: -1.9 },
+  title: { fontFamily: 'Inter_700Bold', fontSize: 34, letterSpacing: -1.2 },
+  headline: { fontFamily: 'Inter_600SemiBold', fontSize: 17, letterSpacing: -0.3 },
+  body: { fontFamily: 'Inter_400Regular', fontSize: 16, letterSpacing: -0.2 },
+  bodyStrong: { fontFamily: 'Inter_600SemiBold', fontSize: 16, letterSpacing: -0.2 },
+  subheading: { fontFamily: 'Inter_600SemiBold', fontSize: 14, letterSpacing: -0.15 },
+  caption: { fontFamily: 'Inter_500Medium', fontSize: 13, letterSpacing: 0 },
+  pill: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, letterSpacing: 0 },
+  tab: { fontFamily: 'Inter_500Medium', fontSize: 10.5, letterSpacing: 0 },
 } as const;
+
+export const tabularNums = ['tabular-nums'] as ('tabular-nums')[];
 
 export const spacing = {
   xs: 4,

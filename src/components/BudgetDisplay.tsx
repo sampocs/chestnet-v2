@@ -5,44 +5,46 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
-import { Colors, typography, spacing, radii } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing, radii } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatDollars, parseDollarInput } from '../utils/currency';
+import { ProgressBar } from './ProgressBar';
 
 interface BudgetDisplayProps {
   spent: number;
   budget: number;
   isEditable: boolean;
-  isCurrentWeek: boolean;
   onBudgetChange: (newBudget: number) => void;
+  onEditingChange?: (isEditing: boolean) => void;
 }
 
 export function BudgetDisplay({
   spent,
   budget,
   isEditable,
-  isCurrentWeek,
   onBudgetChange,
+  onEditingChange,
 }: BudgetDisplayProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
   const inputRef = useRef<TextInput>(null);
 
+  const { width: screenWidth } = useWindowDimensions();
+
   const isOverBudget = spent > budget;
-  const isUnderBudget = !isCurrentWeek && spent > 0 && !isOverBudget;
-  const spentColor = isOverBudget
-    ? colors.danger
-    : isUnderBudget
-      ? colors.success
-      : colors.textPrimary;
+  const pillLabel = isOverBudget
+    ? `${formatDollars(spent - budget)} over`
+    : `${formatDollars(budget - spent)} left this week`;
 
   const handleStartEdit = () => {
     if (!isEditable) return;
     setEditValue(String(budget));
     setIsEditing(true);
+    onEditingChange?.(true);
     setTimeout(() => inputRef.current?.focus(), 50);
   };
 
@@ -52,17 +54,15 @@ export function BudgetDisplay({
       onBudgetChange(newBudget);
     }
     setIsEditing(false);
+    onEditingChange?.(false);
   };
 
   const progress = budget > 0 ? Math.min(spent / budget, 1) : 0;
-  const barColor = isOverBudget ? colors.danger : colors.primary;
 
   return (
     <View style={styles.container}>
       <View style={styles.textRow}>
-        <Text style={[styles.spent, { color: spentColor }]}>
-          {formatDollars(spent)}
-        </Text>
+        <Text style={styles.spent}>{formatDollars(spent)}</Text>
         <Text style={styles.separator}> / </Text>
         {isEditing ? (
           <TextInput
@@ -70,32 +70,24 @@ export function BudgetDisplay({
             style={styles.budgetInput}
             value={editValue}
             onChangeText={setEditValue}
+            // Saves on blur (tap the list or scroll). No returnKeyType: on a number pad React Native
+            // turns it into a floating "Done" accessory bar.
             onBlur={handleSubmit}
-            onSubmitEditing={handleSubmit}
             keyboardType="number-pad"
-            returnKeyType="done"
             selectTextOnFocus
+            keyboardAppearance={isDark ? 'dark' : 'light'}
           />
         ) : (
           <Pressable onPress={handleStartEdit} hitSlop={8}>
-            <Text
-              style={[
-                styles.budget,
-                isEditable && styles.budgetEditable,
-              ]}
-            >
-              {formatDollars(budget)}
-            </Text>
+            <Text style={styles.budget}>{formatDollars(budget)}</Text>
           </Pressable>
         )}
       </View>
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${progress * 100}%`, backgroundColor: barColor },
-          ]}
-        />
+      <View style={[styles.barWrap, { width: screenWidth - 64 }]}>
+        <ProgressBar progress={progress} isOver={isOverBudget} height={6} />
+      </View>
+      <View style={[styles.pill, isOverBudget && styles.pillOver]}>
+        <Text style={[styles.pillText, isOverBudget && styles.pillTextOver]}>{pillLabel}</Text>
       </View>
     </View>
   );
@@ -111,34 +103,47 @@ function makeStyles(colors: Colors) {
       alignItems: 'baseline',
       justifyContent: 'center',
     },
-    progressTrack: {
-      width: '80%',
-      height: 10,
-      backgroundColor: colors.border,
-      borderRadius: 5,
-      marginTop: spacing.md,
-      overflow: 'hidden',
+    barWrap: {
+      marginTop: 18,
     },
-    progressFill: {
-      height: '100%',
-      borderRadius: 5,
+    pill: {
+      marginTop: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.primaryMuted,
+    },
+    pillOver: {
+      backgroundColor: colors.dangerMuted,
+    },
+    pillText: {
+      ...typography.pill,
+      color: colors.primaryText,
+      fontVariant: tabularNums,
+    },
+    pillTextOver: {
+      color: colors.danger,
     },
     spent: {
       ...typography.displayLarge,
+      color: colors.textPrimary,
+      fontVariant: tabularNums,
     },
     separator: {
-      ...typography.heading,
+      ...typography.caption,
+      fontSize: 20,
       color: colors.textTertiary,
     },
     budget: {
-      ...typography.heading,
-      color: colors.textSecondary,
+      ...typography.caption,
+      fontSize: 20,
+      color: colors.textTertiary,
+      fontVariant: tabularNums,
     },
-    budgetEditable: {},
     budgetInput: {
-      ...typography.heading,
-      // iOS clips descenders and mis-centers single-line TextInput text when lineHeight is set
-      lineHeight: undefined,
+      ...typography.caption,
+      fontSize: 20,
+      fontVariant: tabularNums,
       color: colors.textPrimary,
       backgroundColor: colors.inputBg,
       borderRadius: radii.sm,

@@ -15,6 +15,8 @@ type Action =
   | { type: 'ADD_PURCHASE'; weekStart: string; purchase: Purchase }
   | { type: 'EDIT_PURCHASE'; weekStart: string; purchase: Purchase }
   | { type: 'DELETE_PURCHASE'; weekStart: string; purchaseId: string }
+  | { type: 'MOVE_PURCHASE'; weekStart: string; purchaseId: string; date: string }
+  | { type: 'RESTORE_PURCHASE'; weekStart: string; purchase: Purchase; index: number }
   | { type: 'SET_BUDGET'; weekStart: string; budget: number }
   | { type: 'ENSURE_WEEK_EXISTS'; weekStart: string }
   | { type: 'SET_PURCHASES'; weekStart: string; purchases: Purchase[] };
@@ -83,6 +85,47 @@ function appReducer(state: AppData, action: Action): AppData {
             purchases: week.purchases.filter(
               (p) => p.id !== action.purchaseId,
             ),
+          },
+        },
+      };
+    }
+
+    // Moving to another day appends the purchase so it lands last in that day.
+    case 'MOVE_PURCHASE': {
+      const week = state.weeks[action.weekStart];
+      const moving = week?.purchases.find((p) => p.id === action.purchaseId);
+      if (!week || !moving) return state;
+      return {
+        ...state,
+        weeks: {
+          ...state.weeks,
+          [action.weekStart]: {
+            ...week,
+            purchases: [
+              ...week.purchases.filter((p) => p.id !== action.purchaseId),
+              { ...moving, date: action.date },
+            ],
+          },
+        },
+      };
+    }
+
+    // Undo of a delete: put the same object back at its original array index.
+    case 'RESTORE_PURCHASE': {
+      const week = state.weeks[action.weekStart];
+      if (!week || week.purchases.some((p) => p.id === action.purchase.id)) return state;
+      const index = Math.min(Math.max(action.index, 0), week.purchases.length);
+      return {
+        ...state,
+        weeks: {
+          ...state.weeks,
+          [action.weekStart]: {
+            ...week,
+            purchases: [
+              ...week.purchases.slice(0, index),
+              action.purchase,
+              ...week.purchases.slice(index),
+            ],
           },
         },
       };

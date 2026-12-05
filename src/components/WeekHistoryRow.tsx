@@ -1,120 +1,129 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Colors, typography, spacing, radii, shadows } from '../constants/theme';
+import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
-import { formatShortDate } from '../utils/dates';
+import { formatWeekRangeShort } from '../utils/dates';
 import { formatDollars } from '../utils/currency';
 import type { WeekSummary } from '../types';
+
+const CARD_RADIUS = 16;
 
 interface WeekHistoryRowProps {
   summary: WeekSummary;
   isCurrent: boolean;
+  isFirst: boolean;
+  isLast: boolean;
   onPress?: () => void;
 }
 
-export function WeekHistoryRow({ summary, isCurrent, onPress }: WeekHistoryRowProps) {
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+// One week inside a month card: label on the left; over/under chip and spend on the right.
+export function WeekHistoryRow({ summary, isCurrent, isFirst, isLast, onPress }: WeekHistoryRowProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const statusColor = summary.isOverBudget ? colors.danger : colors.success;
-  const statusBg = summary.isOverBudget ? colors.dangerMuted : colors.successMuted;
-
-  const delta = summary.totalSpent - summary.budget;
-  const deltaLabel = delta > 0
-    ? `Over by ${formatDollars(delta)}`
-    : `Under by ${formatDollars(Math.abs(delta))}`;
+  const label = isCurrent ? 'This week' : formatWeekRangeShort(summary.startDate);
+  const difference = Math.abs(summary.budget - summary.totalSpent);
+  const chipLabel = `${summary.isOverBudget ? '+' : '−'}${formatDollars(difference)}`;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
-        styles.container,
-        { borderLeftColor: statusColor },
+        styles.row,
+        isFirst && styles.firstRow,
+        isLast && styles.lastRow,
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.leftSection}>
-        <View style={styles.weekLabelRow}>
-          {isCurrent && <View style={styles.currentDot} />}
-          <Text style={styles.weekLabel}>
-            Week of {formatShortDate(summary.startDate)}
-          </Text>
+      {!isFirst && <View style={styles.divider} />}
+      <Text style={[styles.label, isCurrent && styles.currentLabel]}>{label}</Text>
+      <View style={styles.right}>
+        <View style={[styles.chip, summary.isOverBudget && styles.chipOver]}>
+          <Text style={[styles.chipText, summary.isOverBudget && styles.chipTextOver]}>{chipLabel}</Text>
         </View>
-        <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>
-            {deltaLabel}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.rightSection}>
-        <Text style={[styles.spent, { color: statusColor }]}>
+        <Text style={[styles.spent, summary.isOverBudget && styles.spentOver]}>
           {formatDollars(summary.totalSpent)}
+          <Text style={styles.budget}> / {formatDollars(summary.budget)}</Text>
         </Text>
-        <Text style={styles.budget}>/ {formatDollars(summary.budget)}</Text>
       </View>
     </Pressable>
   );
 }
 
-function makeStyles(colors: Colors, isDark: boolean) {
-  const lightShadow = isDark ? {} : shadows.card;
-
+function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    container: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      padding: spacing.md,
-      marginBottom: spacing.sm,
+    row: {
+      height: 48,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      borderLeftWidth: 3,
-      ...lightShadow,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.surface,
+    },
+    // Rounded to match the month card so the pressed highlight doesn't poke past its corners.
+    firstRow: {
+      borderTopLeftRadius: CARD_RADIUS,
+      borderTopRightRadius: CARD_RADIUS,
+    },
+    lastRow: {
+      borderBottomLeftRadius: CARD_RADIUS,
+      borderBottomRightRadius: CARD_RADIUS,
     },
     pressed: {
-      opacity: 0.7,
+      backgroundColor: colors.surfaceHover,
     },
-    leftSection: {
-      flex: 1,
-      marginRight: spacing.md,
+    divider: {
+      position: 'absolute',
+      top: 0,
+      left: spacing.md,
+      right: 0,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.divider,
     },
-    weekLabelRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginBottom: spacing.xs,
-    },
-    currentDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 4,
-      backgroundColor: colors.textPrimary,
-    },
-    weekLabel: {
+    label: {
       ...typography.body,
       color: colors.textPrimary,
     },
-    statusBadge: {
-      alignSelf: 'flex-start',
-      paddingHorizontal: spacing.sm,
+    currentLabel: {
+      fontFamily: 'Inter_600SemiBold',
+      color: colors.todayText,
+    },
+    right: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    chip: {
+      paddingHorizontal: 7,
       paddingVertical: 2,
-      borderRadius: radii.sm,
+      borderRadius: 999,
+      backgroundColor: colors.primaryMuted,
     },
-    statusText: {
-      ...typography.caption,
-      fontWeight: '600',
+    chipOver: {
+      backgroundColor: colors.dangerMuted,
     },
-    rightSection: {
-      alignItems: 'flex-end',
+    chipText: {
+      ...typography.pill,
+      fontSize: 11,
+      color: colors.primaryText,
+      fontVariant: tabularNums,
+    },
+    chipTextOver: {
+      color: colors.danger,
     },
     spent: {
-      ...typography.subheading,
-      fontVariant: ['tabular-nums'],
+      ...typography.bodyStrong,
+      color: colors.textPrimary,
+      fontVariant: tabularNums,
+    },
+    spentOver: {
+      color: colors.danger,
     },
     budget: {
       ...typography.caption,
+      fontSize: 12.5,
       color: colors.textTertiary,
-      fontVariant: ['tabular-nums'],
+      fontVariant: tabularNums,
     },
   });
 }
