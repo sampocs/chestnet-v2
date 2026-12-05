@@ -20,7 +20,6 @@ const MAX_AUTO_SCROLL_PER_FRAME = 14;
 const SETTLE_MS = 200;
 const LIFT_MS = 150;
 const LIFT_SCALE = 0.03;
-const LIFT_ROTATION_DEG = -1.2;
 const NO_TARGET = -1;
 
 interface SectionLayout {
@@ -245,7 +244,6 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       { translateX: overlayX.value },
       { translateY: overlayY.value },
       { scale: 1 + LIFT_SCALE * lift.value },
-      { rotate: `${LIFT_ROTATION_DEG * lift.value}deg` },
     ],
   }));
 
