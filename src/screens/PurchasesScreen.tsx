@@ -49,6 +49,7 @@ export default function PurchasesScreen() {
 
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [deleted, setDeleted] = useState<DeletedPurchase | null>(null);
+  const [isEditingBudget, setIsEditingBudget] = useState(false);
 
   const week = data.weeks[currentWeekStart];
   const purchases = useMemo(() => week?.purchases ?? [], [week]);
@@ -182,6 +183,7 @@ export default function PurchasesScreen() {
         budget={budget}
         isBudgetEditable
         onBudgetChange={handleBudgetChange}
+        onBudgetEditingChange={setIsEditingBudget}
       />
 
       {/* A plain ScrollView renders all 7 days so section layouts are always measurable for drag hit-testing. */}
@@ -191,9 +193,9 @@ export default function PurchasesScreen() {
         onContentSizeChange={drag.onContentSizeChange}
         scrollEnabled={!draggedPurchase}
         // "always": row taps come from gesture-handler, not a JS responder, so "handled" would let the
-        // ScrollView dismiss the keyboard the edit sheet just raised.
-        keyboardShouldPersistTaps="always"
-        // With taps persisting, dragging the list is the fallback way to close the budget editor's keyboard.
+        // ScrollView dismiss the keyboard the edit sheet just raised. While the budget editor is open
+        // (it has no Done key), "never" lets any tap on the list close its keyboard and save.
+        keyboardShouldPersistTaps={isEditingBudget ? 'never' : 'always'}
         keyboardDismissMode="on-drag"
       >
         {weekDates.map((date, index) => {

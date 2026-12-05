@@ -15,6 +15,7 @@ interface WeekHeaderProps {
   budget: number;
   isBudgetEditable: boolean;
   onBudgetChange: (newBudget: number) => void;
+  onBudgetEditingChange?: (isEditing: boolean) => void;
 }
 
 export function WeekHeader({
@@ -26,6 +27,7 @@ export function WeekHeader({
   budget,
   isBudgetEditable,
   onBudgetChange,
+  onBudgetEditingChange,
 }: WeekHeaderProps) {
   const { colors, isDark, toggleTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -79,6 +81,7 @@ export function WeekHeader({
         budget={budget}
         isEditable={isBudgetEditable}
         onBudgetChange={onBudgetChange}
+        onEditingChange={onBudgetEditingChange}
       />
     </View>
   );

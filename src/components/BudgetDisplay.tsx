@@ -17,6 +17,7 @@ interface BudgetDisplayProps {
   budget: number;
   isEditable: boolean;
   onBudgetChange: (newBudget: number) => void;
+  onEditingChange?: (isEditing: boolean) => void;
 }
 
 export function BudgetDisplay({
@@ -24,6 +25,7 @@ export function BudgetDisplay({
   budget,
   isEditable,
   onBudgetChange,
+  onEditingChange,
 }: BudgetDisplayProps) {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -42,6 +44,7 @@ export function BudgetDisplay({
     if (!isEditable) return;
     setEditValue(String(budget));
     setIsEditing(true);
+    onEditingChange?.(true);
     setTimeout(() => inputRef.current?.focus(), 50);
   };
 
@@ -51,6 +54,7 @@ export function BudgetDisplay({
       onBudgetChange(newBudget);
     }
     setIsEditing(false);
+    onEditingChange?.(false);
   };
 
   const progress = budget > 0 ? Math.min(spent / budget, 1) : 0;
@@ -66,10 +70,10 @@ export function BudgetDisplay({
             style={styles.budgetInput}
             value={editValue}
             onChangeText={setEditValue}
+            // Saves on blur (tap the list or scroll). No returnKeyType: on a number pad React Native
+            // turns it into a floating "Done" accessory bar.
             onBlur={handleSubmit}
-            onSubmitEditing={handleSubmit}
             keyboardType="number-pad"
-            returnKeyType="done"
             selectTextOnFocus
             keyboardAppearance={isDark ? 'dark' : 'light'}
           />
