@@ -1,5 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, typography, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -9,6 +12,12 @@ import { WeekPicker, type WeekOption } from './WeekPicker';
 
 const JUMP_HOLD_MS = 400;
 const MENU_GAP = 8;
+// A swipe changes week once it travels this far, or is flicked this fast; vertical drags stay with the list.
+const SWIPE_DISTANCE = 60;
+const SWIPE_VELOCITY = 600;
+const SWIPE_ACTIVATE_X = 12;
+const SWIPE_FAIL_Y = 12;
+const SWIPE_FOLLOW = 0.35;
 
 interface WeekHeaderProps {
   weekStart: string;
@@ -43,12 +52,36 @@ export function WeekHeader({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const titleRef = useRef<View>(null);
   const [menuTop, setMenuTop] = useState<number | null>(null);
+  const [isEditingBudget, setIsEditingBudget] = useState(false);
 
   // Tap opens the week dropdown just below the title; hold jumps straight to this week.
   const openMenu = () => {
     titleRef.current?.measureInWindow((_x, y, _width, height) => setMenuTop(y + height + MENU_GAP));
   };
   const closeMenu = () => setMenuTop(null);
+
+  // Swiping across the spent / budget totals pages weeks like a calendar: right goes back, left goes forward.
+  // The totals trail the finger a little and spring home, so the swipe feels attached to them.
+  const swipeOffset = useSharedValue(0);
+  // Off while the budget is being typed, so dragging in the input can't change week under the edit.
+  const swipe = Gesture.Pan()
+    .enabled(!isEditingBudget)
+    .activeOffsetX([-SWIPE_ACTIVATE_X, SWIPE_ACTIVATE_X])
+    .failOffsetY([-SWIPE_FAIL_Y, SWIPE_FAIL_Y])
+    .onUpdate((event) => {
+      swipeOffset.value = event.translationX * SWIPE_FOLLOW;
+    })
+    .onEnd((event, success) => {
+      if (!success) return;
+      const goesBack = event.translationX > SWIPE_DISTANCE || event.velocityX > SWIPE_VELOCITY;
+      const goesForward = event.translationX < -SWIPE_DISTANCE || event.velocityX < -SWIPE_VELOCITY;
+      if (goesBack) scheduleOnRN(onPrevious);
+      else if (goesForward) scheduleOnRN(onNext);
+    })
+    .onFinalize(() => {
+      swipeOffset.value = withSpring(0);
+    });
+  const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeOffset.value }] }));
   const handleSelect = (selected: string) => {
     closeMenu();
     if (selected !== weekStart) onSelectWeek(selected);
@@ -106,13 +139,20 @@ export function WeekHeader({
         </View>
       </View>
 
-      <BudgetDisplay
-        spent={spent}
-        budget={budget}
-        isEditable={isBudgetEditable}
-        onBudgetChange={onBudgetChange}
-        onEditingChange={onBudgetEditingChange}
-      />
+      <GestureDetector gesture={swipe}>
+        <Animated.View testID="week-totals" style={swipeStyle}>
+          <BudgetDisplay
+            spent={spent}
+            budget={budget}
+            isEditable={isBudgetEditable}
+            onBudgetChange={onBudgetChange}
+            onEditingChange={(isEditing) => {
+              setIsEditingBudget(isEditing);
+              onBudgetEditingChange?.(isEditing);
+            }}
+          />
+        </Animated.View>
+      </GestureDetector>
 
       <WeekPicker
         isVisible={menuTop !== null}
