@@ -1,0 +1,54 @@
+appId: com.pochyly.chestnut
+---
+- runFlow: launch.yaml
+
+# Add from Everyday straight into Extraneous with the split button.
+- tapOn:
+    id: "tab-everyday"
+- tapOn:
+    id: "everyday-add"
+- runFlow:
+    file: add_purchase.yaml
+    env:
+      NAME: "Golf clubs"
+      AMOUNT: "480"
+- tapOn:
+    id: "sheet-other"
+- extendedWaitUntil:
+    visible: "Moved to Extraneous"
+    timeout: 5000
+- assertNotVisible: "Golf clubs"
+- tapOn:
+    id: "tab-extraneous"
+- assertVisible: "Golf clubs"
+
+# Move it back to Everyday, undo, then move it for real.
+- tapOn: "Golf clubs"
+- extendedWaitUntil:
+    visible:
+      id: "sheet-other"
+    timeout: 5000
+- tapOn:
+    id: "sheet-other"
+- extendedWaitUntil:
+    visible: "Moved to Everyday"
+    timeout: 5000
+- assertNotVisible: "Golf clubs"
+- tapOn:
+    id: "undo-toast-action"
+- extendedWaitUntil:
+    visible: "Golf clubs"
+    timeout: 5000
+- tapOn: "Golf clubs"
+- extendedWaitUntil:
+    visible:
+      id: "sheet-other"
+    timeout: 5000
+- tapOn:
+    id: "sheet-other"
+- extendedWaitUntil:
+    visible: "Moved to Everyday"
+    timeout: 5000
+- tapOn:
+    id: "tab-everyday"
+- assertVisible: "Golf clubs"

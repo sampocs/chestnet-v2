@@ -1,0 +1,21 @@
+appId: com.pochyly.chestnut
+---
+- runFlow: launch.yaml
+- tapOn:
+    id: "tab-extraneous"
+- assertVisible: "No extraneous purchases yet"
+- tapOn:
+    id: "extraneous-add"
+- runFlow:
+    file: add_purchase.yaml
+    env:
+      NAME: "Flight to Lisbon"
+      AMOUNT: "1140"
+- tapOn:
+    id: "sheet-submit"
+- extendedWaitUntil:
+    visible: "Flight to Lisbon"
+    timeout: 5000
+# The month heading and the year-to-date pill both carry the new total.
+- assertVisible: ".*· \\$1,140"
+- assertVisible: "\\$1,140 this year"

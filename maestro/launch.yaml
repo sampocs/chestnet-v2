@@ -1,0 +1,9 @@
+appId: com.pochyly.chestnut
+---
+# Fresh install: clearState wipes AsyncStorage so earlier runs never leak in.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-extraneous"
+    timeout: 30000

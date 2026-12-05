@@ -1,0 +1,45 @@
+appId: com.pochyly.chestnut
+---
+- runFlow: launch.yaml
+
+# One purchase in each bucket, both dated today.
+- tapOn:
+    id: "tab-everyday"
+- tapOn:
+    id: "everyday-add"
+- runFlow:
+    file: add_purchase.yaml
+    env:
+      NAME: "Groceries"
+      AMOUNT: "40"
+- tapOn:
+    id: "sheet-submit"
+- extendedWaitUntil:
+    visible: "Groceries"
+    timeout: 5000
+- tapOn:
+    id: "tab-extraneous"
+- tapOn:
+    id: "extraneous-add"
+- runFlow:
+    file: add_purchase.yaml
+    env:
+      NAME: "Hotel"
+      AMOUNT: "300"
+- tapOn:
+    id: "sheet-submit"
+- extendedWaitUntil:
+    visible: "Hotel"
+    timeout: 5000
+
+# Monthly shows the combined total and its split; Weekly stays Everyday only.
+- tapOn:
+    id: "tab-history"
+- tapOn:
+    id: "history-monthly"
+- assertVisible: "\\$340"
+- assertVisible: "\\$40 \\+ \\$300"
+- tapOn:
+    id: "history-weekly"
+- assertVisible: "\\$40"
+- assertNotVisible: "\\$340"

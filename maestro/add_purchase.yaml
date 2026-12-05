@@ -1,0 +1,13 @@
+appId: com.pochyly.chestnut
+---
+# Fills the open purchase sheet. Callers pass NAME and AMOUNT, then tap Add or the other-bucket button.
+- extendedWaitUntil:
+    visible:
+      id: "sheet-name"
+    timeout: 5000
+- tapOn:
+    id: "sheet-name"
+- inputText: ${NAME}
+- tapOn:
+    id: "sheet-amount"
+- inputText: ${AMOUNT}
