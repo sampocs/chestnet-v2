@@ -131,7 +131,7 @@ export default function HistoryScreen() {
           </View>
           <Text style={styles.emptyStateText}>No history yet</Text>
           <Text style={styles.emptyStateSubtext}>
-            Log a purchase and your weeks will show up here
+            Log a purchase and your {view === HistoryView.Monthly ? 'months' : 'weeks'} will show up here
           </Text>
         </View>
       ) : view === HistoryView.Monthly ? (
