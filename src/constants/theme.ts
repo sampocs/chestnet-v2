@@ -34,6 +34,8 @@ export const lightColors = {
   scrim: 'rgba(11,12,15,0.28)',
   dropBorder: '#7FD3AE',
   dropBg: 'rgba(16,176,119,0.06)',
+  divider: 'rgba(11,12,15,0.08)',
+  todayRing: 'rgba(16,176,119,0.55)',
   tabBarBg: 'rgba(250,250,252,0.88)',
 };
 
@@ -75,6 +77,8 @@ export const darkColors: Colors = {
   scrim: 'rgba(0,0,0,0.5)',
   dropBorder: 'rgba(16,185,129,0.55)',
   dropBg: 'rgba(16,185,129,0.08)',
+  divider: 'rgba(255,255,255,0.08)',
+  todayRing: 'rgba(16,185,129,0.6)',
   tabBarBg: 'rgba(17,20,32,0.92)',
 };
 

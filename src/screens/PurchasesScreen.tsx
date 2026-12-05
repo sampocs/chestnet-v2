@@ -10,7 +10,7 @@ import { useAppContext } from '../context/AppContext';
 import { getWeekStart, shiftWeek, getWeekDates, getTodayString } from '../utils/dates';
 import { WeekHeader } from '../components/WeekHeader';
 import { DayHeader } from '../components/DayHeader';
-import { PurchaseRow, PurchaseCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
+import { PurchaseRow, PurchaseCard, DayCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
 import { UndoToast } from '../components/UndoToast';
 import { useDayDrag } from '../hooks/useDayDrag';
@@ -211,16 +211,23 @@ export default function PurchasesScreen() {
                 isEmpty={dayPurchases.length === 0 && !showsDropSlot}
                 onLongPress={handleDayLongPress}
               />
-              {dayPurchases.map((purchase) => (
-                <PurchaseRow
-                  key={purchase.id}
-                  purchase={purchase}
-                  onPress={handleRowPress}
-                  dragHandlers={drag.handlers}
-                  isDragSource={draggedPurchase?.id === purchase.id}
-                />
-              ))}
-              {showsDropSlot && <View style={styles.dropSlot} />}
+              {dayPurchases.length > 0 && (
+                <DayCard isToday={date === today}>
+                  {dayPurchases.map((purchase, rowIndex) => (
+                    <PurchaseRow
+                      key={purchase.id}
+                      purchase={purchase}
+                      onPress={handleRowPress}
+                      dragHandlers={drag.handlers}
+                      isDragSource={draggedPurchase?.id === purchase.id}
+                      isFirst={rowIndex === 0}
+                      isLast={rowIndex === dayPurchases.length - 1}
+                    />
+                  ))}
+                </DayCard>
+              )}
+              {/* Last child of the section: useDayDrag settles a dropped row at section bottom - ROW_HEIGHT. */}
+              {showsDropSlot && <View style={[styles.dropSlot, dayPurchases.length > 0 && styles.dropSlotAfterCard]} />}
             </Animated.View>
           );
         })}
@@ -277,11 +284,13 @@ function makeStyles(colors: Colors) {
     dropSlot: {
       height: ROW_HEIGHT,
       borderRadius: ROW_RADIUS,
-      marginBottom: ROW_GAP,
       borderWidth: 1.5,
       borderStyle: 'dashed',
       borderColor: colors.dropBorder,
       backgroundColor: colors.dropBg,
+    },
+    dropSlotAfterCard: {
+      marginTop: ROW_GAP,
     },
     lifted: {
       position: 'absolute',

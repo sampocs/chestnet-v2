@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { ROW_GAP, ROW_HEIGHT } from '../components/PurchaseRow';
+import { ROW_HEIGHT } from '../components/PurchaseRow';
 import { useHaptics } from './useHaptics';
 import type { Purchase } from '../types';
 
@@ -217,7 +217,7 @@ export function useDayDrag({ weekDates, listPaddingHorizontal, onMove }: UseDayD
       const isMove = didSucceed && target !== NO_TARGET && target !== sourceIndex.value;
       const layout = sectionLayouts.value[target];
       const destinationContentY = isMove && layout
-        ? layout.y + layout.height - ROW_GAP - ROW_HEIGHT
+        ? layout.y + layout.height - ROW_HEIGHT
         : originContentY.value;
       const destinationY = listTop.value + destinationContentY - scrollOffset.value - rootTop.value;
       const date = isMove ? weekDatesValue.value[target] : null;

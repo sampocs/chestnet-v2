@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, interpolateColor } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -12,6 +12,7 @@ import type { Purchase } from '../types';
 export const ROW_HEIGHT = 48;
 export const ROW_GAP = 6;
 export const ROW_RADIUS = 14;
+export const DAY_CARD_RADIUS = 16;
 
 const LONG_PRESS_MS = 300;
 const TAP_MAX_DISTANCE = 10;
@@ -22,6 +23,8 @@ interface PurchaseRowProps {
   onPress: (purchase: Purchase) => void;
   dragHandlers: DayDragHandlers;
   isDragSource: boolean;
+  isFirst: boolean;
+  isLast: boolean;
 }
 
 // Memoized with stable callbacks, so tapping or dragging one row never re-renders the others.
@@ -30,8 +33,11 @@ export const PurchaseRow = memo(function PurchaseRow({
   onPress,
   dragHandlers,
   isDragSource,
+  isFirst,
+  isLast,
 }: PurchaseRowProps) {
   const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const pressed = useSharedValue(0);
 
   // Hold 300ms to drag; a quick tap only wins once the long-press pan has failed, and the tap
@@ -69,8 +75,17 @@ export const PurchaseRow = memo(function PurchaseRow({
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={isDragSource && { opacity: DRAGGING_SOURCE_OPACITY }}>
-        <PurchaseCard purchase={purchase} style={pressedStyle} />
+      <Animated.View
+        style={[
+          styles.groupedRow,
+          isFirst && styles.firstRow,
+          isLast && styles.lastRow,
+          pressedStyle,
+          isDragSource && { opacity: DRAGGING_SOURCE_OPACITY },
+        ]}
+      >
+        {!isFirst && <View style={styles.divider} />}
+        <RowContent purchase={purchase} styles={styles} />
       </Animated.View>
     </GestureDetector>
   );
@@ -81,19 +96,39 @@ interface PurchaseCardProps {
   style?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
-// The visual card, shared by list rows and the lifted copy shown while dragging.
+// A standalone card for the lifted copy shown while dragging (list rows sit inside a shared DayCard).
 export function PurchaseCard({ purchase, style }: PurchaseCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   return (
     <Animated.View style={[styles.card, style]}>
+      <RowContent purchase={purchase} styles={styles} />
+    </Animated.View>
+  );
+}
+
+function RowContent({ purchase, styles }: { purchase: Purchase; styles: ReturnType<typeof makeStyles> }) {
+  return (
+    <>
       <Text style={styles.name} numberOfLines={1}>
         {purchase.name}
       </Text>
       <Text style={styles.amount}>{formatDollars(purchase.amount)}</Text>
-    </Animated.View>
+    </>
   );
+}
+
+interface DayCardProps {
+  isToday: boolean;
+  children: React.ReactNode;
+}
+
+// One white card holding all of a day's rows; today's card gets a thin green ring and glow.
+export function DayCard({ isToday, children }: DayCardProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return <View style={[styles.dayCard, isToday && styles.todayCard]}>{children}</View>;
 }
 
 function makeStyles(colors: Colors) {
@@ -101,7 +136,6 @@ function makeStyles(colors: Colors) {
     card: {
       height: ROW_HEIGHT,
       borderRadius: ROW_RADIUS,
-      marginBottom: ROW_GAP,
       paddingHorizontal: spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
@@ -113,6 +147,49 @@ function makeStyles(colors: Colors) {
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.04,
       shadowRadius: 1,
+    },
+    dayCard: {
+      borderRadius: DAY_CARD_RADIUS,
+      backgroundColor: colors.surface,
+      borderWidth: 0.5,
+      borderColor: colors.hairline,
+      shadowColor: '#0B0C0F',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+    },
+    todayCard: {
+      borderWidth: 1.5,
+      borderColor: colors.todayRing,
+      shadowColor: colors.dotFilled,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.14,
+      shadowRadius: 12,
+    },
+    groupedRow: {
+      height: ROW_HEIGHT,
+      paddingHorizontal: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+    },
+    // Rounded to match the DayCard so the pressed highlight doesn't poke past its corners.
+    firstRow: {
+      borderTopLeftRadius: DAY_CARD_RADIUS,
+      borderTopRightRadius: DAY_CARD_RADIUS,
+    },
+    lastRow: {
+      borderBottomLeftRadius: DAY_CARD_RADIUS,
+      borderBottomRightRadius: DAY_CARD_RADIUS,
+    },
+    divider: {
+      position: 'absolute',
+      top: 0,
+      left: spacing.md,
+      right: 0,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.divider,
     },
     name: {
       ...typography.body,

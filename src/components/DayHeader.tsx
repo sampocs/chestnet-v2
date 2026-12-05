@@ -15,6 +15,7 @@ interface DayHeaderProps {
 }
 
 // Dot, day name and date (or "Today"); long-press opens the add sheet for this day.
+// Empty days collapse to this one dimmed line with a trailing dash, so days with spending stand out.
 export const DayHeader = memo(function DayHeader({ date, today, isEmpty, onLongPress }: DayHeaderProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -24,14 +25,16 @@ export const DayHeader = memo(function DayHeader({ date, today, isEmpty, onLongP
 
   return (
     <Pressable onLongPress={() => onLongPress(date)} delayLongPress={LONG_PRESS_MS}>
-      <View style={styles.header}>
+      <View style={[styles.header, isEmpty && styles.emptyHeader]}>
         <DayDot state={dotState} />
-        <Text style={[styles.dayName, isToday && styles.todayText]}>{getDayName(date)}</Text>
+        <Text style={[styles.dayName, isEmpty && styles.emptyDayName, isToday && styles.todayText]}>
+          {getDayName(date)}
+        </Text>
         <Text style={[styles.date, isToday && styles.todayText]}>
           {isToday ? 'Today' : formatShortDate(date)}
         </Text>
+        {isEmpty && <Text style={styles.emptyDash}>—</Text>}
       </View>
-      {isEmpty && <Text style={styles.empty}>No purchases</Text>}
     </Pressable>
   );
 });
@@ -57,12 +60,17 @@ function makeStyles(colors: Colors) {
     todayText: {
       color: colors.todayText,
     },
-    empty: {
-      ...typography.caption,
+    emptyHeader: {
+      marginBottom: 0,
+    },
+    emptyDayName: {
       color: colors.textTertiary,
-      paddingTop: 2,
-      paddingBottom: spacing.xs,
-      paddingHorizontal: spacing.xs,
+    },
+    emptyDash: {
+      ...typography.caption,
+      marginLeft: 'auto',
+      color: colors.textTertiary,
+      opacity: 0.7,
     },
   });
 }
