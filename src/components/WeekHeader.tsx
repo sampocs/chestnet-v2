@@ -1,16 +1,23 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, typography, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatWeekRange } from '../utils/dates';
 import { BudgetDisplay } from './BudgetDisplay';
+import { WeekPicker, type WeekOption } from './WeekPicker';
+
+const JUMP_HOLD_MS = 400;
+const MENU_GAP = 8;
 
 interface WeekHeaderProps {
   weekStart: string;
   onPrevious: () => void;
   onNext: () => void;
   onJumpToCurrentWeek: () => void;
+  onSelectWeek: (weekStart: string) => void;
+  weekOptions: WeekOption[];
+  currentWeekStart: string;
   spent: number;
   budget: number;
   isBudgetEditable: boolean;
@@ -23,6 +30,9 @@ export function WeekHeader({
   onPrevious,
   onNext,
   onJumpToCurrentWeek,
+  onSelectWeek,
+  weekOptions,
+  currentWeekStart,
   spent,
   budget,
   isBudgetEditable,
@@ -31,6 +41,18 @@ export function WeekHeader({
 }: WeekHeaderProps) {
   const { colors, isDark, toggleTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const titleRef = useRef<View>(null);
+  const [menuTop, setMenuTop] = useState<number | null>(null);
+
+  // Tap opens the week dropdown just below the title; hold jumps straight to this week.
+  const openMenu = () => {
+    titleRef.current?.measureInWindow((_x, y, _width, height) => setMenuTop(y + height + MENU_GAP));
+  };
+  const closeMenu = () => setMenuTop(null);
+  const handleSelect = (selected: string) => {
+    closeMenu();
+    if (selected !== weekStart) onSelectWeek(selected);
+  };
 
   return (
     <View style={styles.container}>
@@ -46,8 +68,16 @@ export function WeekHeader({
           <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
         </Pressable>
 
-        <Pressable onPress={onJumpToCurrentWeek} hitSlop={8}>
+        <Pressable
+          ref={titleRef}
+          onPress={openMenu}
+          onLongPress={onJumpToCurrentWeek}
+          delayLongPress={JUMP_HOLD_MS}
+          hitSlop={8}
+          style={({ pressed }) => [styles.titleButton, pressed && { opacity: 0.6 }]}
+        >
           <Text style={styles.weekLabel}>{formatWeekRange(weekStart)}</Text>
+          <Ionicons name="chevron-down" size={14} color={colors.textTertiary} />
         </Pressable>
 
         <View style={styles.rightControls}>
@@ -83,6 +113,16 @@ export function WeekHeader({
         onBudgetChange={onBudgetChange}
         onEditingChange={onBudgetEditingChange}
       />
+
+      <WeekPicker
+        isVisible={menuTop !== null}
+        anchorY={menuTop ?? 0}
+        options={weekOptions}
+        selectedWeekStart={weekStart}
+        currentWeekStart={currentWeekStart}
+        onSelect={handleSelect}
+        onClose={closeMenu}
+      />
     </View>
   );
 }
@@ -117,6 +157,11 @@ function makeStyles(colors: Colors) {
     arrowPressed: {
       backgroundColor: colors.surfaceHover,
       transform: [{ scale: 0.92 }],
+    },
+    titleButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
     },
     weekLabel: {
       ...typography.subheading,

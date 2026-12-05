@@ -9,6 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
 import { getWeekStart, shiftWeek, getWeekDates, getTodayString } from '../utils/dates';
 import { WeekHeader } from '../components/WeekHeader';
+import type { WeekOption } from '../components/WeekPicker';
 import { DayHeader } from '../components/DayHeader';
 import { PurchaseRow, PurchaseCard, DayCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
@@ -96,6 +97,31 @@ export default function PurchasesScreen() {
     changeWeek(getWeekStart(new Date()));
   }, [haptics, changeWeek]);
 
+  const handleSelectWeek = useCallback(
+    (weekStart: string) => {
+      haptics.light();
+      changeWeek(weekStart);
+    },
+    [haptics, changeWeek],
+  );
+
+  // Dropdown weeks: anything with purchases, plus this week and the one being viewed; newest first.
+  const thisWeekStart = getWeekStart(new Date());
+  const weekOptions: WeekOption[] = useMemo(() => {
+    return Object.values(data.weeks)
+      .filter(
+        (candidate) =>
+          candidate.purchases.length > 0 ||
+          candidate.startDate === thisWeekStart ||
+          candidate.startDate === currentWeekStart,
+      )
+      .map((candidate) => {
+        const spent = candidate.purchases.reduce((sum, purchase) => sum + purchase.amount, 0);
+        return { weekStart: candidate.startDate, spent, isOverBudget: spent > candidate.budget };
+      })
+      .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+  }, [data.weeks, thisWeekStart, currentWeekStart]);
+
   const handleBudgetChange = useCallback(
     (newBudget: number) => {
       dispatch({ type: 'SET_BUDGET', weekStart: currentWeekStart, budget: newBudget });
@@ -179,6 +205,9 @@ export default function PurchasesScreen() {
         onPrevious={handlePrevWeek}
         onNext={handleNextWeek}
         onJumpToCurrentWeek={handleJumpToCurrentWeek}
+        onSelectWeek={handleSelectWeek}
+        weekOptions={weekOptions}
+        currentWeekStart={thisWeekStart}
         spent={totalSpent}
         budget={budget}
         isBudgetEditable
