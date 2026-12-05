@@ -13,7 +13,7 @@ interface UndoToastProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// "Deleted <name> · Undo". Auto-dismisses after 4s; remount (new key) to restart the timer.
+// "<message> · Undo", e.g. "Deleted Coffee" or "Moved to Extraneous". Auto-dismisses after 4s; remount (new key) to restart the timer.
 export function UndoToast({ message, onUndo, onDismiss, style }: UndoToastProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -32,7 +32,7 @@ export function UndoToast({ message, onUndo, onDismiss, style }: UndoToastProps)
         {message}
       </Text>
       <Text style={styles.separator}>·</Text>
-      <Pressable onPress={onUndo} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+      <Pressable testID="undo-toast-action" onPress={onUndo} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.6 }}>
         <Text style={styles.undo}>Undo</Text>
       </Pressable>
     </Animated.View>

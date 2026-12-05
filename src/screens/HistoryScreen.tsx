@@ -1,17 +1,26 @@
-import React, { useMemo } from 'react';
-import { View, FlatList, Text, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, FlatList, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, typography, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
-import { formatMonthName, getWeekEnd, getWeekStart } from '../utils/dates';
+import { formatMonthName, getMonthKey, getTodayString, getWeekEnd, getWeekStart } from '../utils/dates';
+import * as monthly from '../utils/monthly';
 import { WeekHistoryRow } from '../components/WeekHistoryRow';
 import { HistorySummaryCard } from '../components/HistorySummaryCard';
+import { MonthHistoryRow } from '../components/MonthHistoryRow';
+import { MonthlySummaryCard } from '../components/MonthlySummaryCard';
 import type { WeekSummary } from '../types';
 
 const CHART_WEEK_COUNT = 8;
+const CHART_MONTH_COUNT = 6;
+
+enum HistoryView {
+  Weekly = 'weekly',
+  Monthly = 'monthly',
+}
 
 interface MonthGroup {
   key: string; // YYYY-MM
@@ -25,6 +34,7 @@ export default function HistoryScreen() {
   const { data } = useAppContext();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [view, setView] = useState(HistoryView.Weekly);
 
   const currentWeekStart = getWeekStart(new Date());
 
@@ -54,10 +64,22 @@ export default function HistoryScreen() {
   }, [summaries]);
 
   // The current week always exists (often empty), so "no history" means nothing has been logged yet.
-  const hasAnyPurchases = useMemo(
+  // Weekly is Everyday-only; Monthly also counts Extraneous.
+  const hasEverydayPurchases = useMemo(
     () => Object.values(data.weeks).some((week) => week.purchases.length > 0),
     [data.weeks],
   );
+  const hasMonthlyHistory = hasEverydayPurchases || data.extraneous.length > 0;
+  const isEmpty = view === HistoryView.Monthly ? !hasMonthlyHistory : !hasEverydayPurchases;
+
+  const today = getTodayString();
+  const currentMonth = getMonthKey(today);
+  const chartMonths = useMemo(
+    () => monthly.monthlyTotals(data, CHART_MONTH_COUNT, today),
+    [data, today],
+  );
+  const monthlyAverage = useMemo(() => monthly.monthlyAverage(chartMonths, currentMonth), [chartMonths, currentMonth]);
+  const monthHistory = useMemo(() => monthly.monthlyHistory(data, today), [data, today]);
 
   const underBudgetCount = summaries.filter((summary) => !summary.isOverBudget).length;
 
@@ -81,18 +103,46 @@ export default function HistoryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <Text style={styles.title}>History</Text>
+      <Text style={styles.title}>Trends</Text>
 
-      {!hasAnyPurchases ? (
+      <View style={styles.segments}>
+        {[
+          { value: HistoryView.Weekly, label: 'Weekly' },
+          { value: HistoryView.Monthly, label: 'Monthly' },
+        ].map((option) => {
+          const isSelected = option.value === view;
+          return (
+            <Pressable
+              key={option.value}
+              testID={`history-${option.value}`}
+              style={[styles.segment, isSelected && styles.segmentSelected]}
+              onPress={() => setView(option.value)}
+            >
+              <Text style={[styles.segmentText, isSelected && styles.segmentTextSelected]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {isEmpty ? (
         <View style={styles.emptyState}>
           <View style={styles.emptyIcon}>
             <Ionicons name="bar-chart-outline" size={26} color={colors.primaryText} />
           </View>
           <Text style={styles.emptyStateText}>No history yet</Text>
           <Text style={styles.emptyStateSubtext}>
-            Log a purchase and your weeks will show up here
+            Log a purchase and your {view === HistoryView.Monthly ? 'months' : 'weeks'} will show up here
           </Text>
         </View>
+      ) : view === HistoryView.Monthly ? (
+        <ScrollView contentContainerStyle={styles.listContent}>
+          <MonthlySummaryCard average={monthlyAverage} chartMonths={chartMonths} currentMonth={currentMonth} />
+          <View style={[styles.monthCard, styles.monthListCard]}>
+            {monthHistory.map((month, index) => (
+              <MonthHistoryRow key={month.month} summary={month} isFirst={index === 0} today={today} />
+            ))}
+          </View>
+        </ScrollView>
       ) : (
         <FlatList
           data={monthGroups}
@@ -163,6 +213,38 @@ function makeStyles(colors: Colors) {
       borderRadius: 16,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    segments: {
+      flexDirection: 'row',
+      backgroundColor: colors.inputBg,
+      borderRadius: 12,
+      padding: 3,
+      marginTop: spacing.sm,
+      marginHorizontal: spacing.md,
+    },
+    segment: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 7,
+      borderRadius: 9,
+    },
+    segmentSelected: {
+      backgroundColor: colors.surface,
+      shadowColor: '#0B0C0F',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 1.5,
+    },
+    segmentText: {
+      ...typography.subheading,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    segmentTextSelected: {
+      color: colors.textPrimary,
+    },
+    monthListCard: {
+      marginTop: spacing.md,
     },
     emptyState: {
       flex: 1,

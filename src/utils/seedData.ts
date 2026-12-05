@@ -1,4 +1,4 @@
-import { getWeekStart, shiftWeek, getWeekDates } from "./dates";
+import { getWeekStart, shiftWeek, getWeekDates, getTodayString } from "./dates";
 import type { AppData } from "../types";
 
 /**
@@ -103,8 +103,25 @@ export function generateSeedData(): AppData {
     };
   });
 
+  // A handful of big purchases spread over the last 6 months (all in the past).
+  const extraneousPool = [
+    { name: "Flight to Lisbon", amount: 640, monthsAgo: 5, day: 12 },
+    { name: "Hotel in Lisbon", amount: 780, monthsAgo: 5, day: 14 },
+    { name: "Car service", amount: 520, monthsAgo: 3, day: 8 },
+    { name: "Concert tickets", amount: 310, monthsAgo: 2, day: 21 },
+    { name: "Flight to Denver", amount: 420, monthsAgo: 1, day: 3 },
+    { name: "Weekend rental", amount: 360, monthsAgo: 1, day: 18 },
+  ];
+  const today = getTodayString();
+  const extraneous = extraneousPool.map((item) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - item.monthsAgo, item.day);
+    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return { id: uuid(), name: item.name, amount: item.amount, date: dateStr <= today ? dateStr : today };
+  });
+
   return {
     weeks,
     defaultBudget: 400,
+    extraneous,
   };
 }

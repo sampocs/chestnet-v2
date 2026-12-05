@@ -21,3 +21,10 @@ bump-and-build: bump-patch
 
 install-ios:
 	scripts/install_ios.sh
+
+# Maestro drives the debug app on the booted simulator; see maestro/README.md for the setup.
+MAESTRO_PATH := /opt/homebrew/opt/openjdk@17/bin:$(HOME)/.maestro/bin:$(PATH)
+
+.PHONY: maestro
+maestro:
+	@PATH="$(MAESTRO_PATH)" maestro $(if $(MAESTRO_DEVICE),--device $(MAESTRO_DEVICE)) test maestro/extraneous_add.yaml maestro/move_buckets.yaml maestro/history_monthly.yaml

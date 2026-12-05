@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,16 +14,12 @@ import { DayHeader } from '../components/DayHeader';
 import { PurchaseRow, PurchaseCard, DayCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
 import { UndoToast } from '../components/UndoToast';
+import { AddFab, FAB_BOTTOM, FAB_RIGHT, FAB_SIZE } from '../components/AddFab';
 import { useDayDrag } from '../hooks/useDayDrag';
 import { useHaptics } from '../hooks/useHaptics';
-import type { Purchase } from '../types';
+import { Bucket, type Purchase } from '../types';
 
 const LIST_PADDING_HORIZONTAL = spacing.md;
-const FAB_SIZE = 58;
-const FAB_RIGHT = 20;
-const FAB_BOTTOM = 20;
-const FAB_PLUS_LENGTH = 16;
-const FAB_PLUS_THICKNESS = 2.4;
 const TOAST_HEIGHT = 48;
 
 // Sections glide when rows or the drop slot come and go, so a dropped row slides from the slot into place.
@@ -33,10 +29,11 @@ const SECTION_TRANSITION = LinearTransition.duration(200);
 // enough for the last row to scroll fully into view.
 const LIST_PADDING_BOTTOM = FAB_BOTTOM + FAB_SIZE + spacing.md;
 
-interface DeletedPurchase {
-  weekStart: string;
-  purchase: Purchase;
-  index: number;
+// What the undo toast offers to reverse: a delete, an add to Extraneous, or a move to Extraneous.
+interface PendingUndo {
+  purchaseId: string;
+  message: string;
+  undo: () => void;
 }
 
 export default function PurchasesScreen() {
@@ -49,7 +46,7 @@ export default function PurchasesScreen() {
   const sheetRef = useRef<PurchaseSheetHandle>(null);
 
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [deleted, setDeleted] = useState<DeletedPurchase | null>(null);
+  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
 
   const week = data.weeks[currentWeekStart];
@@ -71,10 +68,10 @@ export default function PurchasesScreen() {
     dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart: currentWeekStart });
   }, [currentWeekStart, dispatch]);
 
-  // Changing weeks closes the sheet and drops any pending undo (that deletion stays deleted).
+  // Changing weeks closes the sheet and drops any pending undo (that deletion or move stays done).
   const changeWeek = useCallback((weekStart: string) => {
     sheetRef.current?.close();
-    setDeleted(null);
+    setPendingUndo(null);
     setCurrentWeekStart(weekStart);
   }, []);
 
@@ -168,20 +165,56 @@ export default function PurchasesScreen() {
   const handleDelete = useCallback(
     (purchase: Purchase) => {
       const index = purchases.findIndex((p) => p.id === purchase.id);
-      dispatch({ type: 'DELETE_PURCHASE', weekStart: currentWeekStart, purchaseId: purchase.id });
+      const weekStart = currentWeekStart;
+      dispatch({ type: 'DELETE_PURCHASE', weekStart, purchaseId: purchase.id });
       haptics.impact();
-      setDeleted({ weekStart: currentWeekStart, purchase, index });
+      setPendingUndo({
+        purchaseId: purchase.id,
+        message: `Deleted ${purchase.name}`,
+        undo: () => dispatch({ type: 'RESTORE_PURCHASE', weekStart, purchase, index }),
+      });
+    },
+    [dispatch, currentWeekStart, haptics, purchases],
+  );
+
+  // Airplane button while adding: the new purchase goes straight to Extraneous, on the selected day.
+  const handleAddToExtraneous = useCallback(
+    ({ name, amount, date }: NewPurchaseInput) => {
+      const purchase: Purchase = { id: Crypto.randomUUID(), name, amount, date: clampToToday(date) };
+      dispatch({ type: 'ADD_EXTRANEOUS', purchase });
+      haptics.success();
+      setPendingUndo({
+        purchaseId: purchase.id,
+        message: 'Moved to Extraneous',
+        undo: () => dispatch({ type: 'DELETE_EXTRANEOUS', purchaseId: purchase.id }),
+      });
+    },
+    [dispatch, haptics],
+  );
+
+  // Airplane button while editing: the edits are saved as part of the move; Undo moves the original back.
+  const handleMoveToExtraneous = useCallback(
+    (edited: Purchase) => {
+      const original = purchases.find((p) => p.id === edited.id);
+      if (!original) return;
+      const moved = { ...edited, date: clampToToday(edited.date) };
+      dispatch({ type: 'MOVE_TO_EXTRANEOUS', weekStart: currentWeekStart, purchaseId: edited.id, purchase: moved });
+      haptics.success();
+      setPendingUndo({
+        purchaseId: edited.id,
+        message: 'Moved to Extraneous',
+        undo: () => dispatch({ type: 'MOVE_TO_EVERYDAY', purchaseId: edited.id, purchase: original }),
+      });
     },
     [dispatch, currentWeekStart, haptics, purchases],
   );
 
   const handleUndo = useCallback(() => {
-    if (!deleted) return;
-    dispatch({ type: 'RESTORE_PURCHASE', ...deleted });
-    setDeleted(null);
-  }, [dispatch, deleted]);
+    pendingUndo?.undo();
+    setPendingUndo(null);
+  }, [pendingUndo]);
 
-  const dismissToast = useCallback(() => setDeleted(null), []);
+  const dismissToast = useCallback(() => setPendingUndo(null), []);
 
   const handleMove = useCallback(
     (purchaseId: string, date: string) => {
@@ -264,18 +297,12 @@ export default function PurchasesScreen() {
         })}
       </Animated.ScrollView>
 
-      <Pressable
-        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-        onPress={handleFabPress}
-      >
-        <View style={styles.fabPlusHorizontal} />
-        <View style={styles.fabPlusVertical} />
-      </Pressable>
+      <AddFab testID="everyday-add" onPress={handleFabPress} />
 
-      {deleted && (
+      {pendingUndo && (
         <UndoToast
-          key={deleted.purchase.id}
-          message={`Deleted ${deleted.purchase.name}`}
+          key={pendingUndo.purchaseId}
+          message={pendingUndo.message}
           onUndo={handleUndo}
           onDismiss={dismissToast}
           style={styles.toast}
@@ -290,10 +317,13 @@ export default function PurchasesScreen() {
 
       <PurchaseSheet
         ref={sheetRef}
+        bucket={Bucket.Everyday}
         weekDates={weekDates}
         onAdd={handleAdd}
         onSave={handleSave}
         onDelete={handleDelete}
+        onAddToOther={handleAddToExtraneous}
+        onMoveToOther={handleMoveToExtraneous}
       />
     </Animated.View>
   );
@@ -335,38 +365,6 @@ function makeStyles(colors: Colors) {
       shadowOpacity: 0.18,
       shadowRadius: 20,
     },
-    fab: {
-      position: 'absolute',
-      right: FAB_RIGHT,
-      bottom: FAB_BOTTOM,
-      width: FAB_SIZE,
-      height: FAB_SIZE,
-      borderRadius: FAB_SIZE / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.primary,
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.32,
-      shadowRadius: 12,
-    },
-    fabPressed: {
-      transform: [{ scale: 0.93 }],
-    },
-    fabPlusHorizontal: {
-      position: 'absolute',
-      width: FAB_PLUS_LENGTH,
-      height: FAB_PLUS_THICKNESS,
-      borderRadius: FAB_PLUS_THICKNESS / 2,
-      backgroundColor: '#FFFFFF',
-    },
-    fabPlusVertical: {
-      position: 'absolute',
-      width: FAB_PLUS_THICKNESS,
-      height: FAB_PLUS_LENGTH,
-      borderRadius: FAB_PLUS_THICKNESS / 2,
-      backgroundColor: '#FFFFFF',
-    },
     // Sits left of the FAB, vertically centred on it, just above the tab bar.
     toast: {
       position: 'absolute',
@@ -375,4 +373,10 @@ function makeStyles(colors: Colors) {
       bottom: FAB_BOTTOM + (FAB_SIZE - TOAST_HEIGHT) / 2,
     },
   });
+}
+
+// Extraneous has no future dates (its picker stops at today), so a later weekday picked on Everyday becomes today.
+function clampToToday(date: string): string {
+  const today = getTodayString();
+  return date > today ? today : date;
 }

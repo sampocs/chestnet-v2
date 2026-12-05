@@ -38,6 +38,11 @@ export const lightColors = {
   cardBorder: 'rgba(16,176,119,0.35)',
   chartBar: '#7FD3AE',
   tabBarBg: 'rgba(250,250,252,0.88)',
+
+  // Extraneous bucket
+  extraneous: '#8EA6E6',
+  extraneousStrong: '#3557B7',
+  extraneousMuted: '#E8EEFB',
 };
 
 export type Colors = typeof lightColors;
@@ -82,6 +87,11 @@ export const darkColors: Colors = {
   cardBorder: 'rgba(16,185,129,0.4)',
   chartBar: 'rgba(16,185,129,0.45)',
   tabBarBg: 'rgba(17,20,32,0.92)',
+
+  // Extraneous bucket
+  extraneous: 'rgba(110,140,230,0.55)',
+  extraneousStrong: '#7D9BF0',
+  extraneousMuted: 'rgba(110,140,230,0.15)',
 };
 
 // Each entry names the exact Inter face; React Native can't combine a custom
