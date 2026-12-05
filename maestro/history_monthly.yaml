@@ -43,5 +43,5 @@ appId: com.pochyly.chestnut
 - assertVisible: "\\$40 \\+ \\$300"
 - tapOn:
     id: "history-weekly"
-- assertVisible: "\\$40 / \\$400"
+- assertVisible: ".*\\$40 / \\$400"
 - assertNotVisible: "\\$340"

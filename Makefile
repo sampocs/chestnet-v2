@@ -27,4 +27,4 @@ MAESTRO_PATH := /opt/homebrew/opt/openjdk@17/bin:$(HOME)/.maestro/bin:$(PATH)
 
 .PHONY: maestro
 maestro:
-	@PATH="$(MAESTRO_PATH)" maestro test maestro/extraneous_add.yaml maestro/move_buckets.yaml maestro/history_monthly.yaml
+	@PATH="$(MAESTRO_PATH)" maestro $(if $(MAESTRO_DEVICE),--device $(MAESTRO_DEVICE)) test maestro/extraneous_add.yaml maestro/move_buckets.yaml maestro/history_monthly.yaml

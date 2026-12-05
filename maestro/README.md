@@ -19,4 +19,6 @@ UI flows that drive the debug app on the iOS simulator. Chestnut stores everythi
 ## Running
 
 1. Boot an iOS simulator (e.g. iPhone 17 Pro) and install the debug build: `npx expo run:ios`. Leave Metro running.
-2. `make maestro`.
+2. `make maestro`. With more than one simulator booted, pick one: `make maestro MAESTRO_DEVICE=<udid>` (`xcrun simctl list devices booted`).
+
+If the first Debug build after clearing DerivedData fails to link with `Undefined symbols … facebook::react::Sealable::Sealable()`, run `npx expo run:ios` again: React Native's prebuilt core can get the wrong flavor on a fresh first Debug build (react-native#57293), and the second build picks the right one.
