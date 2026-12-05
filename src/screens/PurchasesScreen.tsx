@@ -572,7 +572,6 @@ function makeStyles(colors: Colors) {
     },
     addButtonText: {
       fontSize: 28,
-      fontWeight: '400',
       color: '#FFFFFF',
       marginTop: -1,
     },
@@ -615,7 +614,6 @@ function makeEditRowStyles(colors: Colors) {
     saveButtonText: {
       ...typography.caption,
       color: '#FFFFFF',
-      fontWeight: '600',
     },
     cancelButton: {
       paddingHorizontal: spacing.md,
@@ -634,7 +632,6 @@ function makeEditRowStyles(colors: Colors) {
     deleteButtonText: {
       ...typography.caption,
       color: colors.danger,
-      fontWeight: '600',
     },
   });
 }

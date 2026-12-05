@@ -196,7 +196,6 @@ function makeStyles(colors: Colors) {
     deleteText: {
       ...typography.caption,
       color: '#FFFFFF',
-      fontWeight: '600',
     },
     editContainer: {
       backgroundColor: colors.surface,
@@ -239,7 +238,6 @@ function makeStyles(colors: Colors) {
     saveButtonText: {
       ...typography.caption,
       color: '#FFFFFF',
-      fontWeight: '600',
     },
     cancelButtonText: {
       ...typography.caption,
