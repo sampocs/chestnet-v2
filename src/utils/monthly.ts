@@ -1,3 +1,4 @@
+import { Bucket } from '../types';
 import type { AppData, MonthGroup, MonthTotal, MonthlyAverage, Purchase } from '../types';
 import { formatMonthLong, getMonthKey } from './dates';
 
@@ -25,7 +26,7 @@ export function monthlyTotals(data: AppData, monthCount: number, today: string):
   }));
   const byMonth = new Map(totals.map((total) => [total.month, total]));
 
-  const addPurchases = (purchases: Purchase[], bucket: 'everyday' | 'extraneous') => {
+  const addPurchases = (purchases: Purchase[], bucket: Bucket) => {
     purchases.forEach((purchase) => {
       if (purchase.date > today) return;
       const total = byMonth.get(getMonthKey(purchase.date));
@@ -34,8 +35,8 @@ export function monthlyTotals(data: AppData, monthCount: number, today: string):
       total.total += purchase.amount;
     });
   };
-  addPurchases(Object.values(data.weeks).flatMap((week) => week.purchases), 'everyday');
-  addPurchases(data.extraneous, 'extraneous');
+  addPurchases(Object.values(data.weeks).flatMap((week) => week.purchases), Bucket.Everyday);
+  addPurchases(data.extraneous, Bucket.Extraneous);
 
   return totals;
 }

@@ -184,7 +184,7 @@ export default function PurchasesScreen() {
   // Airplane button while adding: the new purchase goes straight to Extraneous, on the selected day.
   const handleAddToExtraneous = useCallback(
     ({ name, amount, date }: NewPurchaseInput) => {
-      const purchase: Purchase = { id: Crypto.randomUUID(), name, amount, date };
+      const purchase: Purchase = { id: Crypto.randomUUID(), name, amount, date: clampToToday(date) };
       dispatch({ type: 'ADD_EXTRANEOUS', purchase });
       haptics.success();
       setPendingUndo({
@@ -201,7 +201,8 @@ export default function PurchasesScreen() {
     (edited: Purchase) => {
       const original = purchases.find((p) => p.id === edited.id);
       if (!original) return;
-      dispatch({ type: 'MOVE_TO_EXTRANEOUS', weekStart: currentWeekStart, purchaseId: edited.id, purchase: edited });
+      const moved = { ...edited, date: clampToToday(edited.date) };
+      dispatch({ type: 'MOVE_TO_EXTRANEOUS', weekStart: currentWeekStart, purchaseId: edited.id, purchase: moved });
       haptics.success();
       setPendingUndo({
         purchaseId: edited.id,
@@ -415,4 +416,10 @@ function makeStyles(colors: Colors) {
       bottom: FAB_BOTTOM + (FAB_SIZE - TOAST_HEIGHT) / 2,
     },
   });
+}
+
+// Extraneous has no future dates (its picker stops at today), so a later weekday picked on Everyday becomes today.
+function clampToToday(date: string): string {
+  const today = getTodayString();
+  return date > today ? today : date;
 }
