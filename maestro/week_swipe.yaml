@@ -1,0 +1,40 @@
+appId: com.pochyly.chestnut
+---
+- runFlow: launch.yaml
+
+# A purchase this week makes the totals tell the weeks apart.
+- tapOn:
+    id: "tab-everyday"
+- tapOn:
+    id: "everyday-add"
+- runFlow:
+    file: add_purchase.yaml
+    env:
+      NAME: "Groceries"
+      AMOUNT: "40"
+- tapOn:
+    id: "sheet-submit"
+- extendedWaitUntil:
+    visible:
+      id: "purchase-row-Groceries"
+    timeout: 5000
+
+# Swiping right across the totals goes back a week; swiping left comes forward again.
+- swipe:
+    from:
+      id: "week-totals"
+    direction: RIGHT
+- extendedWaitUntil:
+    notVisible:
+      id: "purchase-row-Groceries"
+    timeout: 5000
+- assertVisible: "\\$0"
+- swipe:
+    from:
+      id: "week-totals"
+    direction: LEFT
+- extendedWaitUntil:
+    visible:
+      id: "purchase-row-Groceries"
+    timeout: 5000
+- assertVisible: "\\$40"

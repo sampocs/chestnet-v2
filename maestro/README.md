@@ -7,6 +7,7 @@ UI flows that drive the debug app on the iOS simulator. Chestnut stores everythi
 | `extraneous_add.yaml` | Extraneous tab empty state, add a purchase from its +, the row lands under this month and the month heading and "this year" pill show its amount |
 | `move_buckets.yaml` | Add from Everyday straight into Extraneous with the ✈ button (toast, gone from Everyday, present on Extraneous), move it back with the receipt button, Undo, move it again and find it on Everyday |
 | `history_monthly.yaml` | One purchase in each bucket; Trends → Monthly shows the combined month total and its "$40 + $300" split; Weekly shows only the Everyday spend |
+| `week_swipe.yaml` | Add an Everyday purchase, swipe right across the spent / budget totals to the previous (empty) week, swipe left to come back to it |
 | `launch.yaml` | Shared preamble (fresh install, waits for the tab bar); not run on its own |
 | `add_purchase.yaml` | Shared step that fills the open sheet's name and amount from `NAME` / `AMOUNT`; not run on its own |
 
