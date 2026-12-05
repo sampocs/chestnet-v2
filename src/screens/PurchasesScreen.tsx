@@ -1,31 +1,42 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { View, FlatList, StyleSheet, Pressable, Text, TextInput, KeyboardAvoidingView, Platform, Keyboard } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, typography, tabularNums, spacing, radii, shadows } from '../constants/theme';
+import * as Crypto from 'expo-crypto';
+import { Colors, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAppContext } from '../context/AppContext';
-import {
-  getWeekStart,
-  shiftWeek,
-  getWeekDates,
-  getDayName,
-  formatShortDate,
-  isCurrentOrFutureWeek,
-  getTodayString,
-} from '../utils/dates';
-import { Ionicons } from '@expo/vector-icons';
-import { formatDollars, parseDollarInput } from '../utils/currency';
+import { getWeekStart, shiftWeek, getWeekDates, getTodayString } from '../utils/dates';
 import { WeekHeader } from '../components/WeekHeader';
-import { PurchaseForm } from '../components/PurchaseForm';
+import { DayHeader } from '../components/DayHeader';
+import { PurchaseRow, PurchaseCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
+import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
+import { UndoToast } from '../components/UndoToast';
+import { useDayDrag } from '../hooks/useDayDrag';
 import { useHaptics } from '../hooks/useHaptics';
-import * as Crypto from 'expo-crypto';
 import type { Purchase } from '../types';
 
-type ListItem =
-  | { type: 'day-header'; dateStr: string; key: string }
-  | { type: 'purchase'; purchase: Purchase; dateStr: string; key: string }
-  | { type: 'empty-day'; dateStr: string; key: string };
+const LIST_PADDING_HORIZONTAL = spacing.md;
+const FAB_SIZE = 58;
+const FAB_RIGHT = 20;
+const FAB_BOTTOM = 20;
+const FAB_PLUS_LENGTH = 16;
+const FAB_PLUS_THICKNESS = 2.4;
+const TOAST_HEIGHT = 48;
+
+// Sections glide when rows or the drop slot come and go, so a dropped row slides from the slot into place.
+const SECTION_TRANSITION = LinearTransition.duration(200);
+
+// The screen ends at the top of the tab bar, so clearing the FAB (plus a margin) is
+// enough for the last row to scroll fully into view.
+const LIST_PADDING_BOTTOM = FAB_BOTTOM + FAB_SIZE + spacing.md;
+
+interface DeletedPurchase {
+  weekStart: string;
+  purchase: Purchase;
+  index: number;
+}
 
 export default function PurchasesScreen() {
   const insets = useSafeAreaInsets();
@@ -33,301 +44,135 @@ export default function PurchasesScreen() {
   const { data, dispatch } = useAppContext();
   const { colors } = useTheme();
   const haptics = useHaptics();
-
-  const [currentWeekStart, setCurrentWeekStart] = useState(() =>
-    getWeekStart(new Date()),
-  );
-  const [isAdding, setIsAdding] = useState(false);
-  const [addingForDate, setAddingForDate] = useState<string | null>(null);
-  const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
-  const [editingDate, setEditingDate] = useState<string | null>(null);
-  const flatListRef = useRef<FlatList<ListItem>>(null);
-
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sheetRef = useRef<PurchaseSheetHandle>(null);
+
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
+  const [deleted, setDeleted] = useState<DeletedPurchase | null>(null);
+
+  const week = data.weeks[currentWeekStart];
+  const purchases = useMemo(() => week?.purchases ?? [], [week]);
+  const budget = week?.budget ?? data.defaultBudget;
+  const totalSpent = useMemo(() => purchases.reduce((sum, p) => sum + p.amount, 0), [purchases]);
+  const weekDates = useMemo(() => getWeekDates(currentWeekStart), [currentWeekStart]);
+  const today = getTodayString();
+
+  const purchasesByDate = useMemo(() => {
+    const grouped: Record<string, Purchase[]> = {};
+    for (const purchase of purchases) {
+      (grouped[purchase.date] ??= []).push(purchase);
+    }
+    return grouped;
+  }, [purchases]);
 
   useEffect(() => {
-    if (route.params?.weekStart) {
-      setCurrentWeekStart(route.params.weekStart);
-    }
-  }, [route.params?.weekStart]);
-
-  React.useEffect(() => {
     dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart: currentWeekStart });
   }, [currentWeekStart, dispatch]);
 
-  const week = data.weeks[currentWeekStart];
-  const purchases = week?.purchases ?? [];
-  const budget = week?.budget ?? data.defaultBudget;
+  // Changing weeks closes the sheet and drops any pending undo (that deletion stays deleted).
+  const changeWeek = useCallback((weekStart: string) => {
+    sheetRef.current?.close();
+    setDeleted(null);
+    setCurrentWeekStart(weekStart);
+  }, []);
 
-  const totalSpent = useMemo(
-    () => purchases.reduce((sum, p) => sum + p.amount, 0),
-    [purchases],
-  );
-
-  const weekDates = useMemo(
-    () => getWeekDates(currentWeekStart),
-    [currentWeekStart],
-  );
-
-  const isEditable = true;
-
-  const listData: ListItem[] = useMemo(() => {
-    const purchasesByDate: Record<string, Purchase[]> = {};
-    for (const p of purchases) {
-      if (!purchasesByDate[p.date]) purchasesByDate[p.date] = [];
-      purchasesByDate[p.date].push(p);
-    }
-
-    const items: ListItem[] = [];
-    for (const dateStr of weekDates) {
-      items.push({ type: 'day-header', dateStr, key: `header-${dateStr}` });
-      const dayPurchases = purchasesByDate[dateStr];
-      if (dayPurchases && dayPurchases.length > 0) {
-        for (const p of dayPurchases) {
-          items.push({ type: 'purchase', purchase: p, dateStr, key: p.id });
-        }
-      } else {
-        items.push({ type: 'empty-day', dateStr, key: `empty-${dateStr}` });
-      }
-    }
-    return items;
-  }, [purchases, weekDates]);
+  useEffect(() => {
+    if (route.params?.weekStart) changeWeek(route.params.weekStart);
+  }, [route.params?.weekStart, changeWeek]);
 
   const handlePrevWeek = useCallback(() => {
     haptics.light();
-    setCurrentWeekStart((prev) => shiftWeek(prev, -1));
-    setIsAdding(false);
-    setAddingForDate(null);
-    setEditingPurchaseId(null);
-    setEditingDate(null);
-  }, [haptics]);
+    changeWeek(shiftWeek(currentWeekStart, -1));
+  }, [haptics, changeWeek, currentWeekStart]);
 
   const handleNextWeek = useCallback(() => {
     haptics.light();
-    setCurrentWeekStart((prev) => shiftWeek(prev, 1));
-    setIsAdding(false);
-    setAddingForDate(null);
-    setEditingPurchaseId(null);
-    setEditingDate(null);
-  }, [haptics]);
+    changeWeek(shiftWeek(currentWeekStart, 1));
+  }, [haptics, changeWeek, currentWeekStart]);
 
   const handleJumpToCurrentWeek = useCallback(() => {
     haptics.light();
-    setCurrentWeekStart(getWeekStart(new Date()));
-    setIsAdding(false);
-    setAddingForDate(null);
-    setEditingPurchaseId(null);
-    setEditingDate(null);
-  }, [haptics]);
+    changeWeek(getWeekStart(new Date()));
+  }, [haptics, changeWeek]);
 
   const handleBudgetChange = useCallback(
     (newBudget: number) => {
-      dispatch({
-        type: 'SET_BUDGET',
-        weekStart: currentWeekStart,
-        budget: newBudget,
-      });
+      dispatch({ type: 'SET_BUDGET', weekStart: currentWeekStart, budget: newBudget });
     },
     [dispatch, currentWeekStart],
   );
 
-  const handleAddPurchase = useCallback(
-    (name: string, amount: number) => {
-      const purchaseDate = (() => {
-        if (addingForDate) return addingForDate;
-        const today = new Date();
-        const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        const weekDatesArr = getWeekDates(currentWeekStart);
-        return weekDatesArr.includes(todayStr) ? todayStr : currentWeekStart;
-      })();
+  // Sheet entry points: + defaults to today when it's in this week, else the week's Sunday.
+  const handleFabPress = useCallback(() => {
+    const date = weekDates.includes(today) ? today : currentWeekStart;
+    sheetRef.current?.open({ mode: 'add', date });
+  }, [weekDates, today, currentWeekStart]);
 
-      const purchase: Purchase = {
-        id: Crypto.randomUUID(),
-        name,
-        amount,
-        date: purchaseDate,
-      };
-
-      dispatch({
-        type: 'ADD_PURCHASE',
-        weekStart: currentWeekStart,
-        purchase,
-      });
-      haptics.success();
-      setIsAdding(false);
-      setAddingForDate(null);
-    },
-    [dispatch, currentWeekStart, haptics, addingForDate],
-  );
-
-  const handleEditPurchase = useCallback(
-    (id: string, name: string, amount: number, date: string) => {
-      const existing = purchases.find((p) => p.id === id);
-      if (!existing) return;
-      dispatch({
-        type: 'EDIT_PURCHASE',
-        weekStart: currentWeekStart,
-        purchase: { ...existing, name, amount, date },
-      });
-      setEditingPurchaseId(null);
-      setEditingDate(null);
-    },
-    [dispatch, currentWeekStart, purchases],
-  );
-
-  const handleDeletePurchase = useCallback(
-    (purchaseId: string) => {
-      dispatch({
-        type: 'DELETE_PURCHASE',
-        weekStart: currentWeekStart,
-        purchaseId,
-      });
+  const handleDayLongPress = useCallback(
+    (date: string) => {
       haptics.impact();
+      sheetRef.current?.open({ mode: 'add', date });
+    },
+    [haptics],
+  );
+
+  const handleRowPress = useCallback((purchase: Purchase) => {
+    sheetRef.current?.open({ mode: 'edit', purchase });
+  }, []);
+
+  // Sheet results.
+  const handleAdd = useCallback(
+    ({ name, amount, date }: NewPurchaseInput) => {
+      const purchase: Purchase = { id: Crypto.randomUUID(), name, amount, date };
+      dispatch({ type: 'ADD_PURCHASE', weekStart: currentWeekStart, purchase });
+      haptics.success();
     },
     [dispatch, currentWeekStart, haptics],
   );
 
-  const scrollToEditingItem = useCallback(() => {
-    if (!editingPurchaseId) return;
-    const index = listData.findIndex(
-      (item) => item.type === 'purchase' && item.purchase.id === editingPurchaseId,
-    );
-    if (index < 0) return;
-    const sub = Keyboard.addListener('keyboardDidShow', () => {
-      sub.remove();
-      flatListRef.current?.scrollToIndex({ index, viewPosition: 1.0, animated: true });
-    });
-    setTimeout(() => sub.remove(), 500);
-  }, [editingPurchaseId, listData]);
-
-  const today = getTodayString();
-
-  const renderItem = useCallback(
-    ({ item }: { item: ListItem }) => {
-      if (item.type === 'day-header') {
-        const editingPurchase = editingPurchaseId
-          ? purchases.find((p) => p.id === editingPurchaseId)
-          : null;
-        const isEditHeader = editingPurchase && item.dateStr === editingPurchase.date;
-        const displayDate = isEditHeader && editingDate ? editingDate : item.dateStr;
-        const isToday = displayDate === today;
-        const dateIndex = isEditHeader && editingDate ? weekDates.indexOf(editingDate) : -1;
-        const showPrev = isEditHeader && dateIndex > 0;
-        const showNext = isEditHeader && dateIndex < weekDates.length - 1;
-
-        if (isEditHeader) {
-          return (
-            <View style={[styles.dayHeader, isToday && styles.dayHeaderToday]}>
-              <Pressable
-                onPress={showPrev ? () => {
-                  haptics.light();
-                  setEditingDate(weekDates[dateIndex - 1]);
-                } : undefined}
-                style={({ pressed }) => [
-                  styles.dayHeaderArrow,
-                  pressed && showPrev && { opacity: 0.5 },
-                ]}
-              >
-                <Ionicons name="chevron-back" size={18} color={showPrev ? colors.primary : colors.textTertiary} />
-              </Pressable>
-              <Text style={[styles.dayName, styles.dayNameEditing]}>
-                {getDayName(displayDate)}
-              </Text>
-              <Text style={[styles.dayDate, styles.dayDateEditing]}>
-                {formatShortDate(displayDate)}
-              </Text>
-              <Pressable
-                onPress={showNext ? () => {
-                  haptics.light();
-                  setEditingDate(weekDates[dateIndex + 1]);
-                } : undefined}
-                style={({ pressed }) => [
-                  styles.dayHeaderArrow,
-                  pressed && showNext && { opacity: 0.5 },
-                ]}
-              >
-                <Ionicons name="chevron-forward" size={18} color={showNext ? colors.primary : colors.textTertiary} />
-              </Pressable>
-            </View>
-          );
-        }
-
-        return (
-          <Pressable
-            onLongPress={() => {
-              haptics.impact();
-              setIsAdding(true);
-              setAddingForDate(item.dateStr);
-            }}
-            delayLongPress={400}
-          >
-            <View style={[styles.dayHeader, isToday && styles.dayHeaderToday]}>
-              <Text style={[styles.dayName, isToday && styles.dayNameToday]}>
-                {getDayName(item.dateStr)}
-              </Text>
-              <Text style={[styles.dayDate, isToday && styles.dayDateToday]}>
-                {isToday ? 'Today' : formatShortDate(item.dateStr)}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      }
-
-      if (item.type === 'empty-day') {
-        return (
-          <View style={styles.emptyDay}>
-            <Text style={styles.emptyDayText}>No purchases</Text>
-          </View>
-        );
-      }
-
-      const { purchase } = item;
-      const isEditingThis = editingPurchaseId === purchase.id;
-
-      if (isEditingThis) {
-        return (
-          <EditRow
-            purchase={purchase}
-            colors={colors}
-            onSubmit={(name, amount) => handleEditPurchase(purchase.id, name, amount, editingDate ?? purchase.date)}
-            onCancel={() => { setEditingPurchaseId(null); setEditingDate(null); }}
-            onDelete={() => {
-              handleDeletePurchase(purchase.id);
-              setEditingPurchaseId(null);
-              setEditingDate(null);
-            }}
-            onLayout={scrollToEditingItem}
-          />
-        );
-      }
-
-      return (
-        <View style={styles.rowShadow}>
-          <Pressable
-            onPress={isEditable ? () => {
-              setEditingPurchaseId(purchase.id);
-              setEditingDate(purchase.date);
-            } : undefined}
-            style={({ pressed }) => [
-              styles.row,
-              pressed && styles.rowPressed,
-            ]}
-          >
-            <Text style={styles.rowName} numberOfLines={1}>
-              {purchase.name}
-            </Text>
-            <Text style={styles.rowAmount}>{formatDollars(purchase.amount)}</Text>
-          </Pressable>
-        </View>
-      );
+  const handleSave = useCallback(
+    (purchase: Purchase) => {
+      dispatch({ type: 'EDIT_PURCHASE', weekStart: currentWeekStart, purchase });
     },
-    [styles, colors, editingPurchaseId, editingDate, isEditable, handleEditPurchase, handleDeletePurchase, haptics, today, scrollToEditingItem, weekDates, purchases],
+    [dispatch, currentWeekStart],
   );
 
-  const keyExtractor = useCallback((item: ListItem) => item.key, []);
+  // Remember the original index so Undo can put the same object back in place.
+  const handleDelete = useCallback(
+    (purchase: Purchase) => {
+      const index = purchases.findIndex((p) => p.id === purchase.id);
+      dispatch({ type: 'DELETE_PURCHASE', weekStart: currentWeekStart, purchaseId: purchase.id });
+      haptics.impact();
+      setDeleted({ weekStart: currentWeekStart, purchase, index });
+    },
+    [dispatch, currentWeekStart, haptics, purchases],
+  );
+
+  const handleUndo = useCallback(() => {
+    if (!deleted) return;
+    dispatch({ type: 'RESTORE_PURCHASE', ...deleted });
+    setDeleted(null);
+  }, [dispatch, deleted]);
+
+  const dismissToast = useCallback(() => setDeleted(null), []);
+
+  const handleMove = useCallback(
+    (purchaseId: string, date: string) => {
+      dispatch({ type: 'MOVE_PURCHASE', weekStart: currentWeekStart, purchaseId, date });
+    },
+    [dispatch, currentWeekStart],
+  );
+
+  const drag = useDayDrag({
+    weekDates,
+    listPaddingHorizontal: LIST_PADDING_HORIZONTAL,
+    onMove: handleMove,
+  });
+  const { draggedPurchase, targetDate } = drag;
+  const dropDate = draggedPurchase && targetDate !== draggedPurchase.date ? targetDate : null;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <Animated.View ref={drag.rootRef} style={[styles.container, { paddingTop: insets.top }]}>
       <WeekHeader
         weekStart={currentWeekStart}
         onPrevious={handlePrevWeek}
@@ -335,303 +180,155 @@ export default function PurchasesScreen() {
         onJumpToCurrentWeek={handleJumpToCurrentWeek}
         spent={totalSpent}
         budget={budget}
-        isBudgetEditable={isEditable}
+        isBudgetEditable
         onBudgetChange={handleBudgetChange}
       />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={insets.top}
+      {/* A plain ScrollView renders all 7 days so section layouts are always measurable for drag hit-testing. */}
+      <Animated.ScrollView
+        ref={drag.scrollRef}
+        contentContainerStyle={styles.listContent}
+        onContentSizeChange={drag.onContentSizeChange}
+        scrollEnabled={!draggedPurchase}
+        keyboardShouldPersistTaps="handled"
       >
-        <FlatList
-          ref={flatListRef}
-          data={listData}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          contentContainerStyle={styles.listContent}
-          keyboardShouldPersistTaps="handled"
-          onScrollToIndexFailed={(info) => {
-            setTimeout(() => {
-              flatListRef.current?.scrollToIndex({ index: info.index, viewPosition: 1.0, animated: true });
-            }, 200);
-          }}
-        />
-      </KeyboardAvoidingView>
+        {weekDates.map((date, index) => {
+          const dayPurchases = purchasesByDate[date] ?? [];
+          const showsDropSlot = date === dropDate;
+          return (
+            <Animated.View
+              key={date}
+              layout={SECTION_TRANSITION}
+              onLayout={(event) => drag.registerSection(index, event.nativeEvent.layout)}
+            >
+              <DayHeader
+                date={date}
+                today={today}
+                isEmpty={dayPurchases.length === 0 && !showsDropSlot}
+                onLongPress={handleDayLongPress}
+              />
+              {dayPurchases.map((purchase) => (
+                <PurchaseRow
+                  key={purchase.id}
+                  purchase={purchase}
+                  onPress={handleRowPress}
+                  dragHandlers={drag.handlers}
+                  isDragSource={draggedPurchase?.id === purchase.id}
+                />
+              ))}
+              {showsDropSlot && <View style={styles.dropSlot} />}
+            </Animated.View>
+          );
+        })}
+      </Animated.ScrollView>
 
-      {isAdding && (
-        <PurchaseForm
-          onSubmit={handleAddPurchase}
-          onCancel={() => { setIsAdding(false); setAddingForDate(null); }}
+      <Pressable
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={handleFabPress}
+      >
+        <View style={styles.fabPlusHorizontal} />
+        <View style={styles.fabPlusVertical} />
+      </Pressable>
+
+      {deleted && (
+        <UndoToast
+          key={deleted.purchase.id}
+          message={`Deleted ${deleted.purchase.name}`}
+          onUndo={handleUndo}
+          onDismiss={dismissToast}
+          style={styles.toast}
         />
       )}
 
-      {isEditable && !isAdding && !editingPurchaseId && (
-        <Pressable
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && styles.addButtonPressed,
-            { bottom: insets.bottom + 16 },
-          ]}
-          onPress={() => { setIsAdding(true); setAddingForDate(null); }}
-        >
-          <Text style={styles.addButtonText}>+</Text>
-        </Pressable>
+      {draggedPurchase && (
+        <Animated.View pointerEvents="none" style={[styles.lifted, drag.overlayStyle]}>
+          <PurchaseCard purchase={draggedPurchase} style={styles.liftedCard} />
+        </Animated.View>
       )}
-    </View>
-  );
-}
 
-function EditRow({
-  purchase,
-  colors,
-  onSubmit,
-  onCancel,
-  onDelete,
-  onLayout,
-}: {
-  purchase: Purchase;
-  colors: Colors;
-  onSubmit: (name: string, amount: number) => void;
-  onCancel: () => void;
-  onDelete: () => void;
-  onLayout?: () => void;
-}) {
-  const styles = useMemo(() => makeEditRowStyles(colors), [colors]);
-  const [editName, setEditName] = React.useState(purchase.name);
-  const [editAmount, setEditAmount] = React.useState(String(purchase.amount));
-
-  const handleSubmit = () => {
-    const amount = parseDollarInput(editAmount);
-    if (editName.trim() && amount > 0) {
-      onSubmit(editName.trim(), amount);
-    } else {
-      onCancel();
-    }
-  };
-
-  return (
-    <View style={styles.editContainer} onLayout={onLayout}>
-      <TextInput
-        style={styles.editInputField}
-        placeholderTextColor={colors.textTertiary}
-        value={editName}
-        onChangeText={setEditName}
-        placeholder="Item name"
-        autoFocus
-        returnKeyType="next"
+      <PurchaseSheet
+        ref={sheetRef}
+        weekDates={weekDates}
+        onAdd={handleAdd}
+        onSave={handleSave}
+        onDelete={handleDelete}
       />
-      <TextInput
-        style={styles.editInputField}
-        placeholderTextColor={colors.textTertiary}
-        value={editAmount}
-        onChangeText={setEditAmount}
-        placeholder="$0"
-        keyboardType="number-pad"
-        returnKeyType="done"
-        onSubmitEditing={handleSubmit}
-      />
-      <View style={styles.editActions}>
-        <Pressable
-          onPress={handleSubmit}
-          style={({ pressed }) => [
-            styles.saveButton,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Text style={styles.saveButtonText}>Save</Text>
-        </Pressable>
-        <Pressable
-          onPress={onCancel}
-          style={({ pressed }) => [
-            styles.cancelButton,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Text style={styles.cancelButtonText}>Cancel</Text>
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        <Pressable
-          onPress={onDelete}
-          style={({ pressed }) => [
-            styles.deleteButton,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Text style={styles.deleteButtonText}>Delete</Text>
-        </Pressable>
-      </View>
-    </View>
+    </Animated.View>
   );
 }
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+    // overflow hidden keeps the parked sheet from drawing over the tab bar.
     container: {
       flex: 1,
+      overflow: 'hidden',
       backgroundColor: colors.background,
     },
     listContent: {
-      paddingHorizontal: spacing.md,
-      paddingBottom: 120,
+      paddingTop: spacing.sm,
+      paddingHorizontal: LIST_PADDING_HORIZONTAL,
+      paddingBottom: LIST_PADDING_BOTTOM,
     },
-    dayHeader: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: spacing.sm,
-      marginBottom: spacing.sm,
-      marginTop: spacing.lg,
-      paddingHorizontal: spacing.xs,
+    dropSlot: {
+      height: ROW_HEIGHT,
+      borderRadius: ROW_RADIUS,
+      marginBottom: ROW_GAP,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.dropBorder,
+      backgroundColor: colors.dropBg,
     },
-    dayHeaderToday: {
-      borderLeftWidth: 3,
-      borderLeftColor: colors.primary,
-      paddingLeft: spacing.sm,
-    },
-    dayName: {
-      ...typography.subheading,
-      color: colors.textPrimary,
-    },
-    dayNameToday: {
-      color: colors.primary,
-    },
-    dayDate: {
-      ...typography.caption,
-      color: colors.textTertiary,
-    },
-    dayDateToday: {
-      color: colors.primary,
-    },
-    dayNameEditing: {
-      color: colors.textPrimary,
-    },
-    dayDateEditing: {
-      color: colors.textSecondary,
-    },
-    dayHeaderArrow: {
-      paddingHorizontal: spacing.xs,
-      paddingVertical: spacing.xs,
-    },
-    emptyDay: {
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.xs,
-    },
-    emptyDayText: {
-      ...typography.caption,
-      color: colors.textTertiary,
-    },
-    rowShadow: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      marginBottom: spacing.xs,
-      ...shadows.card,
-    },
-    row: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + spacing.xs,
-      borderLeftWidth: 3,
-      borderLeftColor: colors.primary,
-      overflow: 'hidden',
-    },
-    rowPressed: {
-      backgroundColor: colors.surfaceHover,
-    },
-    rowName: {
-      ...typography.body,
-      color: colors.textPrimary,
-      flex: 1,
-      marginRight: spacing.md,
-    },
-    rowAmount: {
-      ...typography.bodyStrong,
-      fontVariant: tabularNums,
-      color: colors.textSecondary,
-    },
-    addButton: {
+    lifted: {
       position: 'absolute',
-      right: spacing.lg,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: colors.primary,
+      top: 0,
+      left: 0,
+    },
+    liftedCard: {
+      marginBottom: 0,
+      shadowColor: '#0B0C0F',
+      shadowOffset: { width: 0, height: 18 },
+      shadowOpacity: 0.18,
+      shadowRadius: 20,
+    },
+    fab: {
+      position: 'absolute',
+      right: FAB_RIGHT,
+      bottom: FAB_BOTTOM,
+      width: FAB_SIZE,
+      height: FAB_SIZE,
+      borderRadius: FAB_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: colors.primary,
       shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.32,
       shadowRadius: 12,
     },
-    addButtonPressed: {
+    fabPressed: {
       transform: [{ scale: 0.93 }],
-      opacity: 0.9,
     },
-    addButtonText: {
-      fontSize: 28,
-      color: '#FFFFFF',
-      marginTop: -1,
+    fabPlusHorizontal: {
+      position: 'absolute',
+      width: FAB_PLUS_LENGTH,
+      height: FAB_PLUS_THICKNESS,
+      borderRadius: FAB_PLUS_THICKNESS / 2,
+      backgroundColor: '#FFFFFF',
     },
-  });
-}
-
-function makeEditRowStyles(colors: Colors) {
-  return StyleSheet.create({
-    editContainer: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      padding: spacing.md,
-      marginBottom: spacing.xs,
-      borderWidth: 1,
-      borderColor: colors.primary,
+    fabPlusVertical: {
+      position: 'absolute',
+      width: FAB_PLUS_THICKNESS,
+      height: FAB_PLUS_LENGTH,
+      borderRadius: FAB_PLUS_THICKNESS / 2,
+      backgroundColor: '#FFFFFF',
     },
-    editInputField: {
-      marginBottom: spacing.sm,
-      backgroundColor: colors.inputBg,
-      borderRadius: radii.sm,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + spacing.xs,
-      color: colors.textPrimary,
-      ...typography.body,
-      // iOS clips descenders and mis-centers single-line TextInput text when lineHeight is set
-      lineHeight: undefined,
-    },
-    editActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.xs,
-    },
-    saveButton: {
-      backgroundColor: colors.primary,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.sm,
-    },
-    saveButtonText: {
-      ...typography.caption,
-      color: '#FFFFFF',
-    },
-    cancelButton: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.sm,
-    },
-    cancelButtonText: {
-      ...typography.caption,
-      color: colors.textTertiary,
-    },
-    deleteButton: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.sm,
-    },
-    deleteButtonText: {
-      ...typography.caption,
-      color: colors.danger,
+    // Sits left of the FAB, vertically centred on it, just above the tab bar.
+    toast: {
+      position: 'absolute',
+      left: spacing.md,
+      right: FAB_RIGHT + FAB_SIZE + spacing.sm,
+      bottom: FAB_BOTTOM + (FAB_SIZE - TOAST_HEIGHT) / 2,
     },
   });
 }

@@ -32,6 +32,8 @@ export const lightColors = {
   hairline: 'rgba(11,12,15,0.05)',
   inputBg: '#F3F4F6',
   scrim: 'rgba(11,12,15,0.28)',
+  dropBorder: '#7FD3AE',
+  dropBg: 'rgba(16,176,119,0.06)',
   tabBarBg: 'rgba(250,250,252,0.88)',
 };
 
@@ -71,6 +73,8 @@ export const darkColors: Colors = {
   hairline: 'rgba(255,255,255,0.06)',
   inputBg: '#1A1E2B',
   scrim: 'rgba(0,0,0,0.5)',
+  dropBorder: 'rgba(16,185,129,0.55)',
+  dropBg: 'rgba(16,185,129,0.08)',
   tabBarBg: 'rgba(17,20,32,0.92)',
 };
 

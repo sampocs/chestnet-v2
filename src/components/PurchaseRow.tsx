@@ -1,175 +1,115 @@
-import React, { useState, useRef, useMemo } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  Animated,
-} from 'react-native';
-import { Colors, typography, tabularNums, spacing, radii } from '../constants/theme';
+import React, { memo, useMemo } from 'react';
+import { Text, StyleSheet } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, interpolateColor } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
-import { formatDollars, parseDollarInput } from '../utils/currency';
+import { formatDollars } from '../utils/currency';
+import type { DayDragHandlers } from '../hooks/useDayDrag';
 import type { Purchase } from '../types';
+
+export const ROW_HEIGHT = 48;
+export const ROW_GAP = 6;
+export const ROW_RADIUS = 14;
+
+const LONG_PRESS_MS = 300;
+const DRAGGING_SOURCE_OPACITY = 0.3;
 
 interface PurchaseRowProps {
   purchase: Purchase;
-  isEditing: boolean;
-  onEdit?: () => void;
-  onDelete?: () => void;
-  onEditSubmit: (name: string, amount: number) => void;
-  onEditCancel: () => void;
+  onPress: (purchase: Purchase) => void;
+  dragHandlers: DayDragHandlers;
+  isDragSource: boolean;
 }
 
-export function PurchaseRow({
+// Memoized with stable callbacks, so tapping or dragging one row never re-renders the others.
+export const PurchaseRow = memo(function PurchaseRow({
   purchase,
-  isEditing,
-  onEdit,
-  onDelete,
-  onEditSubmit,
-  onEditCancel,
+  onPress,
+  dragHandlers,
+  isDragSource,
 }: PurchaseRowProps) {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [editName, setEditName] = useState(purchase.name);
-  const [editAmount, setEditAmount] = useState(String(purchase.amount));
-  const translateX = useRef(new Animated.Value(0)).current;
-  const [showDelete, setShowDelete] = useState(false);
+  const pressed = useSharedValue(0);
 
-  React.useEffect(() => {
-    if (isEditing) {
-      setEditName(purchase.name);
-      setEditAmount(String(purchase.amount));
-    }
-  }, [isEditing, purchase.name, purchase.amount]);
+  // Hold 300ms to drag; a quick tap only wins once the long-press pan has failed.
+  const gesture = useMemo(() => {
+    const drag = Gesture.Pan()
+      .activateAfterLongPress(LONG_PRESS_MS)
+      .onStart((event) => {
+        pressed.value = 0;
+        dragHandlers.start(purchase, event.absoluteX, event.absoluteY, event.x, event.y);
+      })
+      .onUpdate((event) => {
+        dragHandlers.move(event.absoluteX, event.absoluteY);
+      })
+      .onEnd((_event, success) => {
+        dragHandlers.end(success);
+      });
+    const tap = Gesture.Tap()
+      .onBegin(() => {
+        pressed.value = 1;
+      })
+      .onEnd((_event, success) => {
+        if (success) scheduleOnRN(onPress, purchase);
+      })
+      .onFinalize(() => {
+        pressed.value = 0;
+      });
+    return Gesture.Exclusive(drag, tap);
+  }, [purchase, onPress, dragHandlers, pressed]);
 
-  const handleEditSubmit = () => {
-    const amount = parseDollarInput(editAmount);
-    if (editName.trim() && amount > 0) {
-      onEditSubmit(editName.trim(), amount);
-    } else {
-      onEditCancel();
-    }
-  };
-
-  const handleSwipeStart = () => {
-    if (!onDelete) return;
-    setShowDelete(true);
-    Animated.spring(translateX, {
-      toValue: -80,
-      useNativeDriver: true,
-      tension: 100,
-      friction: 12,
-    }).start();
-  };
-
-  const handleSwipeReset = () => {
-    Animated.spring(translateX, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 100,
-      friction: 12,
-    }).start(() => setShowDelete(false));
-  };
-
-  const handleDelete = () => {
-    onDelete?.();
-  };
-
-  if (isEditing) {
-    return (
-      <View style={styles.editContainer}>
-        <TextInput
-          style={[styles.editInput, styles.editNameInput]}
-          value={editName}
-          onChangeText={setEditName}
-          placeholder="Item name"
-          placeholderTextColor={colors.textTertiary}
-          autoFocus
-          returnKeyType="next"
-        />
-        <TextInput
-          style={[styles.editInput, styles.editAmountInput]}
-          value={editAmount}
-          onChangeText={setEditAmount}
-          placeholder="$0"
-          placeholderTextColor={colors.textTertiary}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          onSubmitEditing={handleEditSubmit}
-        />
-        <View style={styles.editActions}>
-          <Pressable
-            onPress={handleEditSubmit}
-            style={({ pressed }) => [
-              styles.editButton,
-              styles.saveButton,
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            <Text style={styles.saveButtonText}>Save</Text>
-          </Pressable>
-          <Pressable
-            onPress={onEditCancel}
-            style={({ pressed }) => [
-              styles.editButton,
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
+  const pressedStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(pressed.value, [0, 1], [colors.surface, colors.surfaceHover]),
+  }));
 
   return (
-    <View style={styles.rowWrapper}>
-      {showDelete && (
-        <Pressable style={styles.deleteAction} onPress={handleDelete}>
-          <Text style={styles.deleteText}>Delete</Text>
-        </Pressable>
-      )}
-      <Animated.View style={[styles.row, { transform: [{ translateX }] }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.rowContent,
-            pressed && styles.rowPressed,
-          ]}
-          onPress={onEdit}
-          onLongPress={onDelete ? handleSwipeStart : undefined}
-          delayLongPress={300}
-        >
-          <Text style={styles.name} numberOfLines={1}>
-            {purchase.name}
-          </Text>
-          <Text style={styles.amount}>{formatDollars(purchase.amount)}</Text>
-        </Pressable>
+    <GestureDetector gesture={gesture}>
+      <Animated.View style={isDragSource && { opacity: DRAGGING_SOURCE_OPACITY }}>
+        <PurchaseCard purchase={purchase} style={pressedStyle} />
       </Animated.View>
-    </View>
+    </GestureDetector>
+  );
+});
+
+interface PurchaseCardProps {
+  purchase: Purchase;
+  style?: React.ComponentProps<typeof Animated.View>['style'];
+}
+
+// The visual card, shared by list rows and the lifted copy shown while dragging.
+export function PurchaseCard({ purchase, style }: PurchaseCardProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  return (
+    <Animated.View style={[styles.card, style]}>
+      <Text style={styles.name} numberOfLines={1}>
+        {purchase.name}
+      </Text>
+      <Text style={styles.amount}>{formatDollars(purchase.amount)}</Text>
+    </Animated.View>
   );
 }
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    rowWrapper: {
-      position: 'relative',
-      marginBottom: spacing.xs,
-    },
-    row: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      overflow: 'hidden',
-    },
-    rowContent: {
+    card: {
+      height: ROW_HEIGHT,
+      borderRadius: ROW_RADIUS,
+      marginBottom: ROW_GAP,
+      paddingHorizontal: spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + spacing.xs,
-    },
-    rowPressed: {
-      backgroundColor: colors.surfaceHover,
+      backgroundColor: colors.surface,
+      borderWidth: 0.5,
+      borderColor: colors.hairline,
+      shadowColor: '#0B0C0F',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 1,
     },
     name: {
       ...typography.body,
@@ -180,68 +120,7 @@ function makeStyles(colors: Colors) {
     amount: {
       ...typography.bodyStrong,
       fontVariant: tabularNums,
-      color: colors.textSecondary,
-    },
-    deleteAction: {
-      position: 'absolute',
-      right: 0,
-      top: 0,
-      bottom: 0,
-      width: 80,
-      backgroundColor: colors.danger,
-      borderRadius: radii.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    deleteText: {
-      ...typography.caption,
-      color: '#FFFFFF',
-    },
-    editContainer: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      padding: spacing.md,
-      marginBottom: spacing.xs,
-      borderWidth: 1,
-      borderColor: colors.primary,
-    },
-    editInput: {
-      backgroundColor: colors.inputBg,
-      borderRadius: radii.sm,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + spacing.xs,
       color: colors.textPrimary,
-      ...typography.body,
-      // iOS clips descenders and mis-centers single-line TextInput text when lineHeight is set
-      lineHeight: undefined,
-      marginBottom: spacing.sm,
-    },
-    editNameInput: {
-      flex: 0,
-    },
-    editAmountInput: {
-      flex: 0,
-    },
-    editActions: {
-      flexDirection: 'row',
-      gap: spacing.sm,
-      marginTop: spacing.xs,
-    },
-    editButton: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.sm,
-    },
-    saveButton: {
-      backgroundColor: colors.primary,
-    },
-    saveButtonText: {
-      ...typography.caption,
-      color: '#FFFFFF',
-    },
-    cancelButtonText: {
-      ...typography.caption,
-      color: colors.textTertiary,
     },
   });
 }
