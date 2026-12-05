@@ -1,5 +1,5 @@
 import type { AppData, MonthTotal, Purchase } from '../../types';
-import { groupByMonth, monthlyAverage, monthlyTotals, yearToDateTotal } from '../monthly';
+import { groupByMonth, monthlyAverage, monthlyHistory, monthlyTotals, yearToDateTotal } from '../monthly';
 import { formatDateMedium, formatMonthLong, formatMonthShort, getMonthKey } from '../dates';
 
 function buy(id: string, date: string, amount: number): Purchase {
@@ -131,5 +131,41 @@ describe('date formatters', () => {
     expect(formatMonthShort('2026-07')).toBe('Jul');
     expect(formatMonthLong('2026-11')).toBe('November');
     expect(formatDateMedium('2026-12-05')).toBe('Sat, Dec 5');
+  });
+});
+
+describe('monthlyHistory', () => {
+  const weekWith = (startDate: string, purchases: Purchase[]) => ({ startDate, budget: 400, purchases });
+
+  it('is empty when nothing has been logged', () => {
+    expect(monthlyHistory(EMPTY, '2026-12-05')).toEqual([]);
+  });
+
+  it('runs newest first from this month back to the first purchase in either bucket, keeping gaps', () => {
+    const data: AppData = {
+      ...EMPTY,
+      weeks: { '2026-12-06': weekWith('2026-12-06', [buy('a', '2026-12-02', 40)]) },
+      extraneous: [buy('b', '2026-09-15', 300)],
+    };
+
+    expect(monthlyHistory(data, '2026-12-05')).toEqual([
+      month('2026-12', 40, 0),
+      month('2026-11', 0, 0),
+      month('2026-10', 0, 0),
+      month('2026-09', 0, 300),
+    ]);
+  });
+
+  it('spans more than a year and ignores future-dated purchases', () => {
+    const data: AppData = {
+      ...EMPTY,
+      extraneous: [buy('old', '2025-11-03', 50), buy('future', '2027-03-01', 999)],
+    };
+
+    const history = monthlyHistory(data, '2026-12-05');
+
+    expect(history).toHaveLength(14);
+    expect(history[0]).toEqual(month('2026-12', 0, 0));
+    expect(history[13]).toEqual(month('2025-11', 0, 50));
   });
 });
