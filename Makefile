@@ -18,3 +18,6 @@ bump-minor:
 bump-and-build: bump-patch
 	npx expo prebuild --platform ios --clean
 	open ios/Chestnut.xcworkspace
+
+install-ios:
+	scripts/install_ios.sh
