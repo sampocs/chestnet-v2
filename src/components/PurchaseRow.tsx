@@ -10,9 +10,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { formatDollars } from '../utils/currency';
+import { getPurchaseIcon } from '../utils/purchaseIcon';
 import type { DayDragHandlers } from '../hooks/useDayDrag';
 import type { Purchase } from '../types';
 
@@ -128,9 +130,25 @@ export function PurchaseCard({ purchase, style }: PurchaseCardProps) {
   );
 }
 
+// Small light-green tile: an icon guessed from the name, or the name's first letter.
+function PurchaseTile({ name, styles, colors }: { name: string; styles: ReturnType<typeof makeStyles>; colors: Colors }) {
+  const icon = getPurchaseIcon(name);
+  return (
+    <View style={styles.tile}>
+      {icon ? (
+        <Ionicons name={icon} size={16} color={colors.primaryText} />
+      ) : (
+        <Text style={styles.tileLetter}>{name.trim().charAt(0).toUpperCase()}</Text>
+      )}
+    </View>
+  );
+}
+
 function RowContent({ purchase, styles }: { purchase: Purchase; styles: ReturnType<typeof makeStyles> }) {
+  const { colors } = useTheme();
   return (
     <>
+      <PurchaseTile name={purchase.name} styles={styles} colors={colors} />
       <Text style={styles.name} numberOfLines={1}>
         {purchase.name}
       </Text>
@@ -186,13 +204,27 @@ function makeStyles(colors: Colors) {
       borderBottomLeftRadius: DAY_CARD_RADIUS,
       borderBottomRightRadius: DAY_CARD_RADIUS,
     },
+    // Inset to line up with the item names, past the tile.
     divider: {
       position: 'absolute',
       top: 0,
-      left: spacing.md,
+      left: spacing.md + 30 + 12,
       right: 0,
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.divider,
+    },
+    tile: {
+      width: 30,
+      height: 30,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.primaryMuted,
+      marginRight: 12,
+    },
+    tileLetter: {
+      ...typography.subheading,
+      color: colors.primaryText,
     },
     name: {
       ...typography.body,
