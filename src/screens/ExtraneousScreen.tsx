@@ -47,7 +47,7 @@ export default function ExtraneousScreen() {
   const chartMonths = useMemo(() => monthlyTotals(data, CHART_MONTH_COUNT, today), [data, today]);
   const average = Math.round(monthlyAverage(chartMonths, currentMonth).extraneous);
   const yearTotal = useMemo(() => yearToDateTotal(data.extraneous, today), [data.extraneous, today]);
-  const monthGroups = useMemo(() => groupByMonth(data.extraneous), [data.extraneous]);
+  const monthGroups = useMemo(() => groupByMonth(data.extraneous, today), [data.extraneous, today]);
 
   // Sheet entry points.
   const handleAddPress = useCallback(() => {

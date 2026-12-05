@@ -11,17 +11,18 @@ const CARD_RADIUS = 16;
 interface MonthHistoryRowProps {
   summary: MonthTotal;
   isFirst: boolean;
+  today: string; // YYYY-MM-DD; decides whether the label carries a year
 }
 
 // One month inside the monthly card: name on the left; total over "Everyday + Extraneous" on the right.
-export function MonthHistoryRow({ summary, isFirst }: MonthHistoryRowProps) {
+export function MonthHistoryRow({ summary, isFirst, today }: MonthHistoryRowProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   return (
     <View style={[styles.row, isFirst && styles.firstRow]} testID={`month-row-${summary.month}`}>
       {!isFirst && <View style={styles.divider} />}
-      <Text style={styles.label}>{formatMonthLong(summary.month)}</Text>
+      <Text style={styles.label}>{formatMonthLong(summary.month, today)}</Text>
       <View style={styles.right}>
         <Text style={styles.total}>{formatDollars(summary.total)}</Text>
         <Text style={styles.split}>

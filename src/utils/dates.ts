@@ -97,9 +97,11 @@ export function formatMonthShort(monthKey: string): string {
   return parseMonthKey(monthKey).toLocaleDateString('en-US', { month: 'short' });
 }
 
-// "November" from "2026-11".
-export function formatMonthLong(monthKey: string): string {
-  return parseMonthKey(monthKey).toLocaleDateString('en-US', { month: 'long' });
+// "November" from "2026-11" within `today`'s year, "November 2025" otherwise (`today` is YYYY-MM-DD).
+export function formatMonthLong(monthKey: string, today: string): string {
+  const date = parseMonthKey(monthKey);
+  const isThisYear = date.getFullYear() === parseDate(today).getFullYear();
+  return date.toLocaleDateString('en-US', isThisYear ? { month: 'long' } : { month: 'long', year: 'numeric' });
 }
 
 // "Fri, Dec 5" from "2026-12-05".

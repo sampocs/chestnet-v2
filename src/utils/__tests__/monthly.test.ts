@@ -2,6 +2,8 @@ import type { AppData, MonthTotal, Purchase } from '../../types';
 import { groupByMonth, monthlyAverage, monthlyHistory, monthlyTotals, yearToDateTotal } from '../monthly';
 import { formatDateMedium, formatMonthLong, formatMonthShort, getMonthKey } from '../dates';
 
+const TODAY = '2026-12-05';
+
 function buy(id: string, date: string, amount: number): Purchase {
   return { id, name: id, amount, date };
 }
@@ -109,7 +111,7 @@ describe('groupByMonth', () => {
       buy('oct', '2026-10-30', 7),
     ];
 
-    const groups = groupByMonth(purchases);
+    const groups = groupByMonth(purchases, TODAY);
 
     expect(groups.map((group) => group.month)).toEqual(['2026-12', '2026-11', '2026-10']);
     expect(groups[1]).toEqual({
@@ -120,8 +122,14 @@ describe('groupByMonth', () => {
     });
   });
 
+  it('adds the year to titles outside the current year', () => {
+    const groups = groupByMonth([buy('old', '2025-11-02', 10), buy('new', '2026-11-02', 20)], TODAY);
+
+    expect(groups.map((group) => group.title)).toEqual(['November', 'November 2025']);
+  });
+
   it('returns no groups for no purchases', () => {
-    expect(groupByMonth([])).toEqual([]);
+    expect(groupByMonth([], TODAY)).toEqual([]);
   });
 });
 
@@ -129,7 +137,8 @@ describe('date formatters', () => {
   it('formats month keys and dates', () => {
     expect(getMonthKey('2026-12-05')).toBe('2026-12');
     expect(formatMonthShort('2026-07')).toBe('Jul');
-    expect(formatMonthLong('2026-11')).toBe('November');
+    expect(formatMonthLong('2026-11', '2026-12-05')).toBe('November');
+    expect(formatMonthLong('2025-11', '2026-12-05')).toBe('November 2025');
     expect(formatDateMedium('2026-12-05')).toBe('Sat, Dec 5');
   });
 });

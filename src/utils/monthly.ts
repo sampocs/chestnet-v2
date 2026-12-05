@@ -63,8 +63,8 @@ export function yearToDateTotal(purchases: Purchase[], today: string): number {
   return sumAmounts(purchases.filter((purchase) => purchase.date >= yearStart && purchase.date <= today));
 }
 
-// Newest month first; purchases within a month newest first.
-export function groupByMonth(purchases: Purchase[]): MonthGroup[] {
+// Newest month first; purchases within a month newest first. Titles omit the year in `today`'s year.
+export function groupByMonth(purchases: Purchase[], today: string): MonthGroup[] {
   const byMonth = new Map<string, Purchase[]>();
   purchases.forEach((purchase) => {
     const month = getMonthKey(purchase.date);
@@ -75,7 +75,7 @@ export function groupByMonth(purchases: Purchase[]): MonthGroup[] {
     .sort(([monthA], [monthB]) => monthB.localeCompare(monthA))
     .map(([month, monthPurchases]) => ({
       month,
-      title: formatMonthLong(month),
+      title: formatMonthLong(month, today),
       total: sumAmounts(monthPurchases),
       purchases: [...monthPurchases].sort((a, b) => b.date.localeCompare(a.date)),
     }));

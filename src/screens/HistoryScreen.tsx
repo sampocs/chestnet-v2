@@ -64,10 +64,13 @@ export default function HistoryScreen() {
   }, [summaries]);
 
   // The current week always exists (often empty), so "no history" means nothing has been logged yet.
-  const hasAnyPurchases = useMemo(
-    () => data.extraneous.length > 0 || Object.values(data.weeks).some((week) => week.purchases.length > 0),
-    [data.weeks, data.extraneous],
+  // Weekly is Everyday-only; Monthly also counts Extraneous.
+  const hasEverydayPurchases = useMemo(
+    () => Object.values(data.weeks).some((week) => week.purchases.length > 0),
+    [data.weeks],
   );
+  const hasMonthlyHistory = hasEverydayPurchases || data.extraneous.length > 0;
+  const isEmpty = view === HistoryView.Monthly ? !hasMonthlyHistory : !hasEverydayPurchases;
 
   const today = getTodayString();
   const currentMonth = getMonthKey(today);
@@ -121,7 +124,7 @@ export default function HistoryScreen() {
         })}
       </View>
 
-      {!hasAnyPurchases ? (
+      {isEmpty ? (
         <View style={styles.emptyState}>
           <View style={styles.emptyIcon}>
             <Ionicons name="bar-chart-outline" size={26} color={colors.primaryText} />
@@ -136,7 +139,7 @@ export default function HistoryScreen() {
           <MonthlySummaryCard average={monthlyAverage} chartMonths={chartMonths} currentMonth={currentMonth} />
           <View style={[styles.monthCard, styles.monthListCard]}>
             {monthHistory.map((month, index) => (
-              <MonthHistoryRow key={month.month} summary={month} isFirst={index === 0} />
+              <MonthHistoryRow key={month.month} summary={month} isFirst={index === 0} today={today} />
             ))}
           </View>
         </ScrollView>

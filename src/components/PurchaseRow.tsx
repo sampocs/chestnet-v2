@@ -107,6 +107,7 @@ export const PurchaseRow = memo(function PurchaseRow({
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
+        testID={`purchase-row-${purchase.name}`}
         style={[
           styles.groupedRow,
           isFirst && styles.firstRow,

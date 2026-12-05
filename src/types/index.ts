@@ -37,7 +37,7 @@ export interface MonthlyAverage {
 
 export interface MonthGroup {
   month: string; // YYYY-MM
-  title: string; // e.g. "November"
+  title: string; // e.g. "November", or "November 2025" outside the current year
   total: number;
   purchases: Purchase[]; // newest first
 }

@@ -15,7 +15,8 @@ appId: com.pochyly.chestnut
 - tapOn:
     id: "sheet-submit"
 - extendedWaitUntil:
-    visible: "Groceries"
+    visible:
+      id: "purchase-row-Groceries"
     timeout: 5000
 - tapOn:
     id: "tab-extraneous"
@@ -29,7 +30,8 @@ appId: com.pochyly.chestnut
 - tapOn:
     id: "sheet-submit"
 - extendedWaitUntil:
-    visible: "Hotel"
+    visible:
+      id: "purchase-row-Hotel"
     timeout: 5000
 
 # Monthly shows the combined total and its split; Weekly stays Everyday only.
@@ -41,5 +43,5 @@ appId: com.pochyly.chestnut
 - assertVisible: "\\$40 \\+ \\$300"
 - tapOn:
     id: "history-weekly"
-- assertVisible: "\\$40"
+- assertVisible: "\\$40 / \\$400"
 - assertNotVisible: "\\$340"

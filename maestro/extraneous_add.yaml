@@ -14,7 +14,8 @@ appId: com.pochyly.chestnut
 - tapOn:
     id: "sheet-submit"
 - extendedWaitUntil:
-    visible: "Flight to Lisbon"
+    visible:
+      id: "purchase-row-Flight to Lisbon"
     timeout: 5000
 # The month heading and the year-to-date pill both carry the new total.
 - assertVisible: ".*· \\$1,140"
