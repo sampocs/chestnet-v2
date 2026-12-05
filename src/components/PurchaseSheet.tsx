@@ -55,6 +55,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const haptics = useHaptics();
   const tabBarHeight = useBottomTabBarHeight();
+  // Deprecated in Reanimated 4.5 in favor of react-native-keyboard-controller; kept intentionally for now.
   const keyboard = useAnimatedKeyboard();
 
   const nameRef = useRef<TextInput>(null);

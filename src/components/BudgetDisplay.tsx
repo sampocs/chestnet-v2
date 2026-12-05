@@ -140,7 +140,7 @@ function makeStyles(colors: Colors) {
       ...typography.caption,
       fontSize: 20,
       fontVariant: tabularNums,
-            color: colors.textPrimary,
+      color: colors.textPrimary,
       backgroundColor: colors.inputBg,
       borderRadius: radii.sm,
       paddingHorizontal: spacing.sm,

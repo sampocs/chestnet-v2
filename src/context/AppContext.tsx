@@ -114,7 +114,7 @@ function appReducer(state: AppData, action: Action): AppData {
     case 'RESTORE_PURCHASE': {
       const week = state.weeks[action.weekStart];
       if (!week || week.purchases.some((p) => p.id === action.purchase.id)) return state;
-      const index = Math.min(action.index, week.purchases.length);
+      const index = Math.min(Math.max(action.index, 0), week.purchases.length);
       return {
         ...state,
         weeks: {
