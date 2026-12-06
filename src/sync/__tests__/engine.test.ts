@@ -260,7 +260,7 @@ describe('runSync', () => {
 
 describe('signInAndMerge', () => {
   it('keeps the server copy of a purchase both sides have and uploads the rest', async () => {
-    const server = createFakeServer();
+    const server = createFakeServer({ pageSize: 1 });
     const transport = server.transportFor(USER);
     server.apply(USER, [
       upsert(buy('p1', 10), 0),
@@ -305,7 +305,7 @@ describe('signInAndMerge', () => {
   });
 
   it('drops a purchase deleted on the server instead of resurrecting it', async () => {
-    const server = createFakeServer();
+    const server = createFakeServer({ pageSize: 1 });
     server.apply(USER, [upsert(buy('p4', 40)), { kind: ChangeKind.DeletePurchase, id: 'p4' }]);
     const store = createTestStore(
       emptyData({ weeks: { [WEEK]: { startDate: WEEK, budget: 400, purchases: [buy('p4', 40), buy('p5')] } } }),
@@ -316,6 +316,38 @@ describe('signInAndMerge', () => {
     expect(allIds(store.getState())).toEqual(['p5']);
     expect(server.livePurchases(USER).map((p) => p.id)).toEqual(['p5']);
     expect(server.rows(USER).purchases.get('p4')?.deleted).toBe(true);
+  });
+
+  it('uploads edits and deletes made to never-seen purchases while the first pull is in flight', async () => {
+    const server = createFakeServer({ pageSize: 1 });
+    server.apply(USER, [upsert(buy('s1')), upsert(buy('s2'))]);
+    const store = createTestStore(
+      emptyData({
+        weeks: { [WEEK]: { startDate: WEEK, budget: 400, purchases: [buy('p1', 10), buy('p2', 20)] } },
+      }),
+    );
+    const real = server.transportFor(USER);
+    let pulls = 0;
+    const transport: SyncTransport = {
+      push: real.push,
+      pull: async (since) => {
+        if (pulls++ === 0) {
+          store.dispatch({ type: 'EDIT_PURCHASE', weekStart: WEEK, purchase: { ...buy('p1', 99), name: 'edited' } });
+          store.dispatch({ type: 'DELETE_PURCHASE', weekStart: WEEK, purchaseId: 'p2' });
+        }
+        return real.pull(since);
+      },
+    };
+
+    await signInAndMerge({ store, transport, account: ACCOUNT });
+
+    expect(pulls).toBeGreaterThan(1);
+    expect(store.getState().sync.outbox).toEqual([]);
+    const live = server.livePurchases(USER);
+    expect(live.map((p) => p.id).sort()).toEqual(['p1', 's1', 's2']);
+    expect(live.find((p) => p.id === 'p1')).toMatchObject({ amount: 99, name: 'edited' });
+    expect(server.rows(USER).purchases.get('p2')?.deleted ?? true).toBe(true);
+    expect(allIds(store.getState()).sort()).toEqual(['p1', 's1', 's2']);
   });
 
   it('uploads everything to an empty account', async () => {
