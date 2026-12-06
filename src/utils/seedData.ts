@@ -1,5 +1,6 @@
 import { getWeekStart, shiftWeek, getWeekDates, getTodayString } from "./dates";
 import type { AppData } from "../types";
+import { EMPTY_SYNC } from "../sync/types";
 
 /**
  * Toggle this to seed the app with dummy data on load.
@@ -123,5 +124,7 @@ export function generateSeedData(): AppData {
     weeks,
     defaultBudget: 400,
     extraneous,
+    account: null,
+    sync: EMPTY_SYNC,
   };
 }

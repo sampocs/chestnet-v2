@@ -4,13 +4,14 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 import type { AppData, Purchase } from '../../types';
 import { appReducer } from '../AppContext';
+import { EMPTY_SYNC } from '../../sync/types';
 
 function buy(id: string, date: string, amount = 10): Purchase {
   return { id, name: id, amount, date };
 }
 
 function stateWith(overrides: Partial<AppData>): AppData {
-  return { weeks: {}, defaultBudget: 400, extraneous: [], ...overrides };
+  return { weeks: {}, defaultBudget: 400, extraneous: [], account: null, sync: EMPTY_SYNC, ...overrides };
 }
 
 // 2026-12-05 is a Saturday; its week starts Sunday 2026-11-29.

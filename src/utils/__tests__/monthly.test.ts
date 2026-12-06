@@ -1,6 +1,7 @@
 import type { AppData, MonthTotal, Purchase } from '../../types';
 import { groupByMonth, monthlyAverage, monthlyHistory, monthlyTotals, yearToDateTotal } from '../monthly';
 import { formatDateMedium, formatMonthLong, formatMonthShort, getMonthKey } from '../dates';
+import { EMPTY_SYNC } from '../../sync/types';
 
 const TODAY = '2026-12-05';
 
@@ -12,7 +13,7 @@ function month(monthKey: string, everyday: number, extraneous: number): MonthTot
   return { month: monthKey, everyday, extraneous, total: everyday + extraneous };
 }
 
-const EMPTY: AppData = { weeks: {}, defaultBudget: 400, extraneous: [] };
+const EMPTY: AppData = { weeks: {}, defaultBudget: 400, extraneous: [], account: null, sync: EMPTY_SYNC };
 
 describe('monthlyTotals', () => {
   it('splits a Nov 30 - Dec 6 week across both months by purchase date', () => {
