@@ -10,7 +10,8 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.pochyly.chestnut",
-      "appleTeamId": "3W3H65F89G"
+      "appleTeamId": "3W3H65F89G",
+      "usesAppleSignIn": true
     },
     "platforms": [
       "ios"
@@ -25,7 +26,11 @@
           "backgroundColor": "#0F2E23"
         }
       ],
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiUrl": "https://REPLACED-IN-TASK-5.up.railway.app"
+    }
   }
 }
