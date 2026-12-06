@@ -28,3 +28,11 @@ MAESTRO_PATH := /opt/homebrew/opt/openjdk@17/bin:$(HOME)/.maestro/bin:$(PATH)
 .PHONY: maestro
 maestro:
 	@PATH="$(MAESTRO_PATH)" maestro $(if $(MAESTRO_DEVICE),--device $(MAESTRO_DEVICE)) test maestro/extraneous_add.yaml maestro/move_buckets.yaml maestro/history_monthly.yaml maestro/week_swipe.yaml
+
+# The sync API (server/): run it locally with dev login enabled, or run its tests.
+.PHONY: server-dev server-test
+server-dev:
+	cd server && ALLOW_DEV_LOGIN=1 DATABASE_PATH=./chestnut-dev.db uv run uvicorn chestnut_api.app:app --reload --port 8000
+
+server-test:
+	cd server && uv run pytest -q
