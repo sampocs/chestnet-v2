@@ -7,8 +7,9 @@ Infrastructure as Code). Everything about the deploy lives either there or in th
 ## What runs
 
 - **Service `api`.** Built from `server/Dockerfile` (`rootDirectory: "server"`) off the `main` branch of
-  `sampocs/chestnet-v2`. Only commits that touch `server/` redeploy it (`watchPatterns`). It has a single
-  replica, because SQLite is a local file. Railway waits for `/health` before a deploy goes live.
+  `sampocs/chestnet-v2`. Every push to `main` redeploys it. There are deliberately no watch patterns: with them,
+  Railway skipped PR merge commits, so merged server changes never shipped. It has a single replica, because
+  SQLite is a local file. Railway waits for `/health` before a deploy goes live.
 - **Volume `api-data`,** mounted at `/data`. The database is `/data/chestnut.db` (the `DATABASE_PATH`
   variable, which the Dockerfile also defaults to). The volume is billed on bytes used, so a few MB of
   purchases cost about a cent a month. A redeploy has a few seconds of downtime, because a volume can't be
