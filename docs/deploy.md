@@ -30,13 +30,18 @@ Infrastructure as Code). Everything about the deploy lives either there or in th
   - Link the checkout once with `railway link --project chestnut --environment production`.
 - **A deploy before the code is on `main`,** e.g. to try a branch: from the repo root,
   `railway up --service api --detach`. It uploads the working tree; the service's `rootDirectory` still points the
-  build at `server/`. The next push to `main` that touches `server/` replaces it.
+  build at `server/`. The next push to `main` replaces it.
 - **The app's server address** is `extra.apiUrl` in `app.json`. Debug builds can override it with
   `EXPO_PUBLIC_API_URL` (e.g. `http://localhost:8000` with `make server-dev`; see `maestro/README.md`).
 - **Release order: server first, then the phone build.** An app build that expects an endpoint the server doesn't
   have yet only fails to sync. It keeps queueing and catches up after the deploy.
 
 ## Not in code
+
+- **Railway's GitHub app access.** Pushes only reach Railway if its GitHub app can see `sampocs/chestnet-v2`
+  (GitHub → Settings → Applications → Railway → Configure → Repository access). Without it, deploys only start
+  by hand and pushes to `main` silently do nothing. After granting access, reconnect the service's source
+  (service `api` → Settings → Source, or `connect-service-source` via the Railway MCP) so the push trigger registers.
 
 - **The public domain.** Railway's generated `*.up.railway.app` domains can't be declared in
   `.railway/railway.ts`. It was created once with `railway domain --service api` (targeting port 8000), and its URL
