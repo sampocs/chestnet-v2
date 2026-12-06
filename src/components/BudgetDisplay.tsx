@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Colors, typography, tabularNums, spacing, radii } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
+import { MAX_AMOUNT_DIGITS } from '../sync/inputLimits';
 import { formatDollars, parseDollarInput } from '../utils/currency';
 import { ProgressBar } from './ProgressBar';
 
@@ -69,6 +70,7 @@ export function BudgetDisplay({
             ref={inputRef}
             style={styles.budgetInput}
             value={editValue}
+            maxLength={MAX_AMOUNT_DIGITS}
             onChangeText={setEditValue}
             // Saves on blur (tap the list or scroll). No returnKeyType: on a number pad React Native
             // turns it into a floating "Done" accessory bar.

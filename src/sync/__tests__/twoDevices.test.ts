@@ -231,4 +231,38 @@ describe('two devices on one account', () => {
 
     for (const device of devices) expectConverged(device, server);
   });
+
+  it('keeps a newer edit when the other device replays an entry whose response was lost', async () => {
+    const server = createFakeServer();
+    const weekStart = getWeekStart(parseDate(DATES[0]));
+    const [deviceA, deviceB] = ['a', 'b'].map((name) => ({
+      store: createTestStore(emptyData({ account: ACCOUNT }), `${name}-entry`),
+      transport: server.transportFor(USER),
+    }));
+    const amountOn = (device: { store: SyncStore }): number | undefined =>
+      flattenPurchases(device.store.getState()).get('p1')?.amount;
+    const purchase = { id: 'p1', name: 'Coffee', amount: 10, date: DATES[0] };
+
+    // A creates the purchase and syncs; B pulls it.
+    deviceA.store.dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart });
+    deviceA.store.dispatch({ type: 'ADD_PURCHASE', weekStart, purchase });
+    await runSync(deviceA.store, deviceA.transport);
+    await runSync(deviceB.store, deviceB.transport);
+
+    // A edits to 20 but loses the response, so the entry stays in A's outbox.
+    deviceA.store.dispatch({ type: 'EDIT_PURCHASE', weekStart, purchase: { ...purchase, amount: 20 } });
+    server.failAfterApply();
+    await runSync(deviceA.store, deviceA.transport);
+    expect(deviceA.store.getState().sync.outbox).toHaveLength(1);
+
+    // B edits to 30 and syncs, then A replays its entry.
+    deviceB.store.dispatch({ type: 'EDIT_PURCHASE', weekStart, purchase: { ...purchase, amount: 30 } });
+    await runSync(deviceB.store, deviceB.transport);
+    await runSync(deviceA.store, deviceA.transport);
+    await runSync(deviceB.store, deviceB.transport);
+
+    expect(server.livePurchases(USER).map((row) => row.amount)).toEqual([30]);
+    expect(amountOn(deviceA)).toBe(30);
+    expect(amountOn(deviceB)).toBe(30);
+  });
 });

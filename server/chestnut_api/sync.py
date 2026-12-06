@@ -1,6 +1,8 @@
 """Push and pull: each user's rows are stamped with a per-user, increasing change_seq.
 
-Push applies outbox entries in order in one transaction; each applied change takes a fresh seq. Pull
+Push applies outbox entries in order in one transaction; each applied change takes a fresh seq. Each
+entry id is recorded once applied (or rejected), so a replayed entry (lost response, app killed before
+it cleared its outbox) is a no-op and can't overwrite a newer edit another device pushed meanwhile. Pull
 returns rows with change_seq > since, merged across the three tables in seq order, a page at a time.
 """
 
@@ -126,13 +128,22 @@ def _apply_entry(
     connection: sqlite3.Connection, user_id: str, entry: models.OutboxEntry
 ) -> models.PushResult:
     rejection = _validate(entry.change)
-    if rejection is not None:
-        return models.PushResult(
-            id=entry.id, status=PushStatus.REJECTED, reason=rejection
-        )
+    result = (
+        models.PushResult(id=entry.id, status=PushStatus.REJECTED, reason=rejection)
+        if rejection is not None
+        else models.PushResult(id=entry.id, status=PushStatus.APPLIED)
+    )
 
-    _apply_change(connection, user_id=user_id, change=entry.change)
-    return models.PushResult(id=entry.id, status=PushStatus.APPLIED)
+    # Recorded in the same transaction as the change, so an entry is either fully handled and recorded or
+    # neither. Rejected entries are recorded too, so a replay gets the same answer.
+    cursor = connection.execute(
+        "INSERT OR IGNORE INTO applied_entries (user_id, entry_id) VALUES (?, ?)",
+        (user_id, entry.id),
+    )
+    is_replay = cursor.rowcount == 0
+    if rejection is None and not is_replay:
+        _apply_change(connection, user_id=user_id, change=entry.change)
+    return result
 
 
 def _validate(change: dict[str, Any]) -> Rejection | None:

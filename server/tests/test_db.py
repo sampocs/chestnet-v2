@@ -25,13 +25,14 @@ def test_migrate_applies_every_migration_once(tmp_path: pathlib.Path) -> None:
     db.migrate(connection)
     db.migrate(connection)
 
-    assert user_version(connection) == 1
+    assert user_version(connection) == 2
     assert {
         "users",
         "sessions",
         "purchases",
         "week_budgets",
         "settings",
+        "applied_entries",
     } <= table_names(connection)
     assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1

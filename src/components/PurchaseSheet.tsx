@@ -9,6 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, typography, tabularNums, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { MAX_AMOUNT_DIGITS, MAX_NAME_LENGTH } from '../sync/inputLimits';
 import { parseDollarInput } from '../utils/currency';
 import { formatDateMedium, getTodayString, parseDate, toDateString } from '../utils/dates';
 import { Bucket, type Purchase } from '../types';
@@ -231,6 +232,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
             ref={nameRef}
             style={[styles.input, focusedField === Field.Name && styles.inputFocused]}
             value={name}
+            maxLength={MAX_NAME_LENGTH}
             onChangeText={setName}
             placeholder="What did you buy?"
             placeholderTextColor={colors.textTertiary}
@@ -251,6 +253,7 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
               ref={amountRef}
               style={[styles.amountText, styles.amountInput]}
               value={amountText}
+              maxLength={MAX_AMOUNT_DIGITS}
               onChangeText={setAmountText}
               placeholder="0"
               placeholderTextColor={colors.textTertiary}

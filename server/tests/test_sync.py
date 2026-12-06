@@ -112,10 +112,8 @@ def test_pushing_the_same_entries_twice_is_idempotent(
     assert_all_applied(push(client=client, headers=headers, entries=entries))
     second = pull(client=client, headers=headers, since=0)
 
-    # The replay bumps change_seq (so the position moves) but the rows themselves are unchanged.
-    for key in ("purchases", "weekBudgets", "settings"):
-        assert second[key] == first[key]
-    assert second["position"] > first["position"]
+    # The replay is a no-op: same rows, and no seq is taken.
+    assert second == first
     assert connection.execute("SELECT COUNT(*) FROM purchases").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM week_budgets").fetchone()[0] == 1
 
@@ -365,3 +363,47 @@ def test_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"ok": True}
+
+
+def test_replayed_entry_does_not_overwrite_a_newer_edit(
+    client: TestClient, login: Login
+) -> None:
+    headers = login(client, "alice")
+    purchase = make_purchase(amount=10)
+    first = upsert(purchase | {"amount": 20})
+    second = upsert(purchase | {"amount": 30})
+
+    assert_all_applied(push(client=client, headers=headers, entries=[first]))
+    assert_all_applied(push(client=client, headers=headers, entries=[second]))
+    replayed = push(client=client, headers=headers, entries=[first])
+
+    assert replayed == [{"id": first["id"], "status": PushStatus.APPLIED}]
+    page = pull(client=client, headers=headers, since=0)
+    assert [row["amount"] for row in page["purchases"]] == [30]
+    assert page["position"] == 2
+
+
+def test_replayed_rejected_entry_is_rejected_again_without_effect(
+    client: TestClient, login: Login
+) -> None:
+    headers = login(client, "alice")
+    bad = set_default_budget(-1)
+
+    first = push(client=client, headers=headers, entries=[bad])
+    second = push(client=client, headers=headers, entries=[bad])
+
+    assert first == second
+    assert second[0]["status"] == PushStatus.REJECTED
+    assert pull(client=client, headers=headers, since=0)["settings"] is None
+
+
+def test_entry_ids_are_scoped_per_user(client: TestClient, login: Login) -> None:
+    shared = upsert(make_purchase())
+
+    assert_all_applied(
+        push(client=client, headers=login(client, "alice"), entries=[shared])
+    )
+    bob = login(client, "bob")
+    assert_all_applied(push(client=client, headers=bob, entries=[shared]))
+
+    assert len(pull(client=client, headers=bob, since=0)["purchases"]) == 1

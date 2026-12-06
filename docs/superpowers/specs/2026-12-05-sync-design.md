@@ -49,7 +49,7 @@ The session key lives in `expo-secure-store` (Keychain) under `chestnut.sessionK
 - `{ kind: 'set_week_budget', weekStart, budget }`
 - `{ kind: 'set_default_budget', budget }`
 
-Each change is a whole-record write. Applying it twice gives the same state as applying it once. That makes retries and replays safe, and needs no "already applied" table.
+Each change is a whole-record write. Applying it twice gives the same state as applying it once, but a replay can still overwrite a newer edit another device pushed in between (A pushes X=20, the response is lost, B sets X=30, A replays). So the server records each applied or rejected entry id per user (`applied_entries`) in the same transaction and treats a replayed entry as a no-op.
 
 ## Recording changes: state diff, not hand-mapped actions
 

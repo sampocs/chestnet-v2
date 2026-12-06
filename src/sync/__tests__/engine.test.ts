@@ -104,7 +104,7 @@ describe('runSync', () => {
     expect(server.livePurchases(USER)).toEqual(firstPurchases);
     expect(server.rows(USER).purchases.size).toBe(1);
     expect(server.rows(USER).weekBudgets.get(WEEK)?.budget).toBe(300);
-    expect(server.rows(USER).lastSeq).toBe(firstSeq * 2);
+    expect(server.rows(USER).lastSeq).toBe(firstSeq);
   });
 
   it('leaves a purchase live after an offline delete and undo', async () => {

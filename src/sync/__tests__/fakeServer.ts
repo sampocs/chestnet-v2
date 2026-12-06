@@ -5,7 +5,7 @@ import { ChangeKind, PUSH_BATCH } from '../types';
 import type { Change, OutboxEntry, PullPage, PulledPurchase, PushResult } from '../types';
 
 // An in-memory stand-in for the sync server with the wire semantics from the global constraints:
-// a per-user, increasing change_seq; upserts keyed by id / weekStart; pull merged across tables by seq.
+// a per-user, increasing change_seq; push idempotent per entry id; upserts keyed by id / weekStart; pull merged across tables by seq.
 
 export const SERVER_PAGE_SIZE = 500;
 
@@ -15,6 +15,8 @@ interface Seq {
 
 export interface ServerRows {
   lastSeq: number;
+  // Entry ids already handled; a replayed entry is a no-op, as on the real server.
+  appliedEntries: Set<string>;
   purchases: Map<string, PulledPurchase & Seq>;
   weekBudgets: Map<string, { weekStart: string; budget: number } & Seq>;
   settings: ({ defaultBudget: number } & Seq) | null;
@@ -46,7 +48,7 @@ export function createFakeServer(options: { pageSize?: number } = {}): FakeServe
   const rowsFor = (userId: string): ServerRows => {
     const existing = users.get(userId);
     if (existing) return existing;
-    const created: ServerRows = { lastSeq: 0, purchases: new Map(), weekBudgets: new Map(), settings: null };
+    const created: ServerRows = { lastSeq: 0, appliedEntries: new Set(), purchases: new Map(), weekBudgets: new Map(), settings: null };
     users.set(userId, created);
     return created;
   };
@@ -112,9 +114,13 @@ export function createFakeServer(options: { pageSize?: number } = {}): FakeServe
 
 function pushEntry(rows: ServerRows, entry: OutboxEntry): PushResult {
   const error = validate(entry.change);
-  if (error) return { id: entry.id, status: 'rejected', reason: error };
-  applyChange(rows, entry.change);
-  return { id: entry.id, status: 'applied' };
+  const result: PushResult = error
+    ? { id: entry.id, status: 'rejected', reason: error }
+    : { id: entry.id, status: 'applied' };
+  if (rows.appliedEntries.has(entry.id)) return result;
+  rows.appliedEntries.add(entry.id);
+  if (!error) applyChange(rows, entry.change);
+  return result;
 }
 
 function applyChange(rows: ServerRows, change: Change): void {
