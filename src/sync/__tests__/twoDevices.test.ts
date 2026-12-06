@@ -19,6 +19,7 @@ import { createTestStore, emptyData } from './testStore';
 const USER = 'shared-user';
 const ACCOUNT = { userId: USER, email: null };
 const STEPS = 300;
+const INTERLEAVE_CHANCE = 0.15;
 const SEEDS = Array.from({ length: 20 }, (_, index) => index + 1);
 // Three weeks of dates, Sunday 2026-11-15 through Saturday 2026-12-05.
 const DATES = Array.from({ length: 21 }, (_, index) => toDateString(new Date(2026, 10, 15 + index)));
@@ -65,7 +66,31 @@ function allIds(data: AppData): string[] {
   return locateAll(data).map(({ purchase }) => purchase.id);
 }
 
-async function step(random: Random, device: Device, server: FakeServer): Promise<void> {
+// Wraps a transport so that, sometimes, a local edit lands while a push or pull is in flight.
+function withInterleavedEdits(
+  random: Random,
+  inner: SyncTransport,
+  edit: () => Promise<void>,
+  enabled: () => boolean,
+): SyncTransport {
+  const maybeEdit = async (): Promise<void> => {
+    if (enabled() && random() < INTERLEAVE_CHANCE) await edit();
+  };
+  return {
+    async push(entries) {
+      const results = await inner.push(entries);
+      await maybeEdit();
+      return results;
+    },
+    async pull(since) {
+      const page = await inner.pull(since);
+      await maybeEdit();
+      return page;
+    },
+  };
+}
+
+async function step(random: Random, device: Device, server: FakeServer, syncAllowed = true): Promise<void> {
   const { store } = device;
   const existing = locateAll(store.getState());
   const target = existing.length > 0 ? pick(random, existing) : null;
@@ -116,7 +141,7 @@ async function step(random: Random, device: Device, server: FakeServer): Promise
     swapSameDay(random, store, weekStart, purchase);
     return;
   }
-  if (roll < 0.75) {
+  if (roll < 0.75 || !syncAllowed) {
     const budgetWeek = getWeekStart(parseDate(pick(random, DATES)));
     store.dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart: budgetWeek });
     store.dispatch({ type: 'SET_BUDGET', weekStart: budgetWeek, budget: 100 + Math.floor(random() * 500) });
@@ -184,11 +209,22 @@ describe('two devices on one account', () => {
       transport: server.transportFor(USER),
       nextId: 0,
     }));
+    // Interleaving stops for the final settle rounds, otherwise a late edit would leave work unsynced.
+    let interleaving = true;
+    for (const device of devices) {
+      device.transport = withInterleavedEdits(
+        random,
+        device.transport,
+        () => step(random, device, server, false),
+        () => interleaving,
+      );
+    }
 
     for (let index = 0; index < STEPS; index++) {
       await step(random, pick(random, devices), server);
     }
 
+    interleaving = false;
     for (let round = 0; round < 2; round++) {
       for (const device of devices) await runSync(device.store, device.transport);
     }

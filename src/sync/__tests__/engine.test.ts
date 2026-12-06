@@ -15,6 +15,7 @@ import {
   NetworkError,
   REJECTED_ERROR,
   OFFLINE_ERROR,
+  SYNC_FAILED_ERROR,
   createSyncScheduler,
   pullAll,
   runSync,
@@ -205,6 +206,22 @@ describe('runSync', () => {
     expect(store.getState().sync.outbox).toEqual([]);
     expect(store.getState().sync.lastError).toBe(REJECTED_ERROR);
     expect(server.livePurchases(USER).map((p) => p.id).sort()).toEqual(['p1', 'p3']);
+  });
+
+  it('records a failure and rethrows on an unexpected error', async () => {
+    const store = signedInStore();
+    store.dispatch({ type: 'ADD_PURCHASE', weekStart: WEEK, purchase: buy('p1') });
+    const transport: SyncTransport = {
+      push: async () => {
+        throw new Error('boom');
+      },
+      pull: createFakeServer().transportFor(USER).pull,
+    };
+
+    await expect(runSync(store, transport)).rejects.toThrow('boom');
+
+    expect(store.getState().sync.lastError).toBe(SYNC_FAILED_ERROR);
+    expect(store.getState().sync.outbox.length).toBeGreaterThan(0);
   });
 
   it('does nothing when signed out', async () => {

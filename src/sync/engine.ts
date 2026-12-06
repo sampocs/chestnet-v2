@@ -7,6 +7,10 @@ import type { Account, Change, OutboxEntry, PullPage, PushResult } from './types
 
 export const OFFLINE_ERROR = 'offline';
 export const REJECTED_ERROR = 'Some changes were rejected';
+export const SYNC_FAILED_ERROR = 'Sync failed';
+
+// Week budgets keyed by weekStart, the default budget by a fixed key; purchases have no budget key.
+const DEFAULT_BUDGET_KEY = 'default';
 
 export interface SyncStore {
   getState(): AppData; // latest state (read after each dispatch)
@@ -88,9 +92,10 @@ export async function signInAndMerge(args: {
   // Budgets only fill gaps on the server, judged against the device's data from before the pull.
   // A budget edited during the pull is already queued, and is newer than anything computed here.
   const pending = pendingBudgetKeys(store.getState());
-  const budgetChanges = mergeOnSignIn(local, serverHad).filter(
-    (change) => !isPurchaseChange(change) && !pending.has(budgetKey(change) ?? ''),
-  );
+  const budgetChanges = mergeOnSignIn(local, serverHad).filter((change) => {
+    const key = budgetKey(change);
+    return key !== null && !pending.has(key);
+  });
   store.dispatch({ type: 'ENQUEUE', changes: budgetChanges });
 
   await runSync(store, transport);
@@ -181,6 +186,9 @@ async function handleRunError(store: SyncStore, account: Account, error: unknown
     store.dispatch({ type: 'DROP_SESSION' });
     return;
   }
+
+  // Unexpected: surface it so a stuck outbox is visible, then let the caller see the error.
+  store.dispatch({ type: 'SET_SYNC_STATUS', lastError: SYNC_FAILED_ERROR });
   throw error;
 }
 
@@ -202,9 +210,6 @@ function isSameAccount(current: Account | null, expected: Account): boolean {
 function isPurchaseChange(change: Change): boolean {
   return change.kind === ChangeKind.UpsertPurchase || change.kind === ChangeKind.DeletePurchase;
 }
-
-// Week budgets keyed by weekStart, the default budget by a fixed key; purchases have no budget key.
-const DEFAULT_BUDGET_KEY = 'default';
 
 function budgetKey(change: Change): string | null {
   if (change.kind === ChangeKind.SetWeekBudget) return change.weekStart;
