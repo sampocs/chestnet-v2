@@ -4,8 +4,7 @@ from enum import StrEnum
 from typing import Any
 
 import pydantic
-from pydantic import Field
-from pydantic.alias_generators import to_camel
+import pydantic.alias_generators
 
 MAX_PUSH_ENTRIES = 100
 
@@ -28,7 +27,7 @@ class PushStatus(StrEnum):
 
 
 class WireModel(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    model_config = pydantic.ConfigDict(alias_generator=pydantic.alias_generators.to_camel, populate_by_name=True)
 
 
 class OutboxEntry(WireModel):
@@ -39,7 +38,7 @@ class OutboxEntry(WireModel):
 
 
 class PushRequest(WireModel):
-    entries: list[OutboxEntry] = Field(max_length=MAX_PUSH_ENTRIES)
+    entries: list[OutboxEntry] = pydantic.Field(max_length=MAX_PUSH_ENTRIES)
 
 
 class PushResult(WireModel):
@@ -85,7 +84,7 @@ class AppleSignInRequest(WireModel):
 
 
 class DevSignInRequest(WireModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = pydantic.Field(min_length=1, max_length=200)
 
 
 class SignInResponse(WireModel):

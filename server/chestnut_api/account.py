@@ -4,7 +4,6 @@ import sqlite3
 from typing import Annotated
 
 import fastapi
-from fastapi import Depends
 
 from chestnut_api import auth, db
 
@@ -13,8 +12,8 @@ router = fastapi.APIRouter()
 
 @router.delete("/account", status_code=204)
 def delete_account_route(
-    user_id: Annotated[str, Depends(auth.current_user_id)],
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    user_id: Annotated[str, fastapi.Depends(auth.current_user_id)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> None:
     delete_account(connection, user_id=user_id)
 

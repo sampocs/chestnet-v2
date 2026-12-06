@@ -12,7 +12,6 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 import fastapi
-from fastapi import Depends, Query
 
 from chestnut_api import auth, db, models
 from chestnut_api.models import Bucket, ChangeKind, PushStatus
@@ -55,8 +54,8 @@ class _SeqRow:
 )
 def push_route(
     body: models.PushRequest,
-    user_id: Annotated[str, Depends(auth.current_user_id)],
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    user_id: Annotated[str, fastapi.Depends(auth.current_user_id)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> models.PushResponse:
     return models.PushResponse(
         results=apply_entries(connection, user_id=user_id, entries=body.entries)
@@ -65,9 +64,9 @@ def push_route(
 
 @router.get("/pull", response_model=models.PullResponse)
 def pull_route(
-    user_id: Annotated[str, Depends(auth.current_user_id)],
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
-    since: Annotated[int, Query(ge=0)] = 0,
+    user_id: Annotated[str, fastapi.Depends(auth.current_user_id)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
+    since: Annotated[int, fastapi.Query(ge=0)] = 0,
 ) -> models.PullResponse:
     return pull(connection, user_id=user_id, since=since)
 
@@ -252,7 +251,7 @@ def _upsert_purchase(
             "amount": purchase["amount"],
             "date": purchase["date"],
             "position": purchase["position"],
-            "seq": db.next_seq(connection, user_id),
+            "seq": db.next_seq(connection, user_id=user_id),
         },
     )
 
@@ -269,7 +268,7 @@ def _delete_purchase(
 
     connection.execute(
         "UPDATE purchases SET deleted = 1, change_seq = ? WHERE user_id = ? AND id = ?",
-        (db.next_seq(connection, user_id), user_id, purchase_id),
+        (db.next_seq(connection, user_id=user_id), user_id, purchase_id),
     )
 
 
@@ -281,7 +280,7 @@ def _set_week_budget(
         INSERT INTO week_budgets (user_id, week_start, budget, change_seq) VALUES (?, ?, ?, ?)
         ON CONFLICT (user_id, week_start) DO UPDATE SET budget = excluded.budget, change_seq = excluded.change_seq
         """,
-        (user_id, week_start, budget, db.next_seq(connection, user_id)),
+        (user_id, week_start, budget, db.next_seq(connection, user_id=user_id)),
     )
 
 
@@ -293,7 +292,7 @@ def _set_default_budget(
         INSERT INTO settings (user_id, default_budget, change_seq) VALUES (?, ?, ?)
         ON CONFLICT (user_id) DO UPDATE SET default_budget = excluded.default_budget, change_seq = excluded.change_seq
         """,
-        (user_id, budget, db.next_seq(connection, user_id)),
+        (user_id, budget, db.next_seq(connection, user_id=user_id)),
     )
 
 

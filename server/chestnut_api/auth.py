@@ -16,7 +16,7 @@ from typing import Annotated, Any
 import fastapi
 import httpx
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from chestnut_api import config, db, models
@@ -69,22 +69,24 @@ class JwksCache:
 
     def get(self) -> dict[str, Any]:
         if self._jwks is None or self._age() > JWKS_LIFESPAN_SECONDS:
-            self._fetch()
+            return self._fetch()
         return self._jwks
 
     def refresh_if_old(self) -> dict[str, Any]:
         """Refetch for a possibly rotated key, unless the keys were fetched moments ago anyway."""
         if self._jwks is None or self._age() > JWKS_MIN_REFRESH_SECONDS:
-            self._fetch()
+            return self._fetch()
         return self._jwks
 
     def _age(self) -> float:
         return time.monotonic() - self._fetched_at
 
-    def _fetch(self) -> None:
+    def _fetch(self) -> dict[str, Any]:
         # Looked up on the module at call time, so a monkeypatched fetch_jwks takes effect.
-        self._jwks = fetch_jwks(self._url)
+        jwks = fetch_jwks(self._url)
+        self._jwks = jwks
         self._fetched_at = time.monotonic()
+        return jwks
 
 
 def verify_apple_token(
@@ -154,14 +156,14 @@ def revoke_session(connection: sqlite3.Connection, raw_key: str) -> None:
 
 
 def bearer_key(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, fastapi.Depends(_bearer)],
 ) -> str | None:
     return credentials.credentials if credentials else None
 
 
 def current_user_id(
-    raw_key: Annotated[str | None, Depends(bearer_key)],
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    raw_key: Annotated[str | None, fastapi.Depends(bearer_key)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> str:
     """The signed-in user's id; a missing, unknown or revoked bearer is a 401."""
     if raw_key is None:
@@ -181,7 +183,7 @@ def current_user_id(
 def sign_in_with_apple(
     body: models.AppleSignInRequest,
     request: fastapi.Request,
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> models.SignInResponse:
     try:
         identity = verify_apple_token(
@@ -203,7 +205,7 @@ def sign_in_with_apple(
 @dev_router.post("/dev", response_model=models.SignInResponse)
 def sign_in_dev(
     body: models.DevSignInRequest,
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> models.SignInResponse:
     return _sign_in(
         connection=connection, apple_sub=f"{DEV_SUB_PREFIX}{body.name}", email=None
@@ -212,13 +214,16 @@ def sign_in_dev(
 
 @router.post("/logout", status_code=204)
 def logout(
-    raw_key: Annotated[str | None, Depends(bearer_key)],
-    connection: Annotated[sqlite3.Connection, Depends(db.request_connection)],
+    raw_key: Annotated[str | None, fastapi.Depends(bearer_key)],
+    connection: Annotated[sqlite3.Connection, fastapi.Depends(db.request_connection)],
 ) -> None:
-    # Best-effort from the app's side, so a missing or already-dead session is still a success.
+    """Revoke the caller's session; a missing, unknown or revoked bearer is a 401, as on every other route."""
     if raw_key is None:
-        return
+        raise _unauthorized()
+
     with db.transaction(connection):
+        if resolve_session(connection, raw_key=raw_key) is None:
+            raise _unauthorized()
         revoke_session(connection, raw_key=raw_key)
 
 

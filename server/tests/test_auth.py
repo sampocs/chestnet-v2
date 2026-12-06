@@ -221,11 +221,12 @@ def test_logout_revokes_only_that_session(client: TestClient, login: Login) -> N
     )
 
 
-def test_logout_without_a_live_session_is_still_ok(client: TestClient) -> None:
-    assert client.post("/auth/logout").status_code == 204
-    assert (
-        client.post(
-            "/auth/logout", headers={"Authorization": "Bearer unknown"}
-        ).status_code
-        == 204
-    )
+def test_logout_without_a_live_session_is_unauthorized(client: TestClient) -> None:
+    assert client.post("/auth/logout").status_code == 401
+    unknown = {"Authorization": "Bearer unknown"}
+    assert client.post("/auth/logout", headers=unknown).status_code == 401
+
+    key = client.post("/auth/dev", json={"name": "ada"}).json()["sessionKey"]
+    live = {"Authorization": f"Bearer {key}"}
+    assert client.post("/auth/logout", headers=live).status_code == 204
+    assert client.post("/auth/logout", headers=live).status_code == 401
