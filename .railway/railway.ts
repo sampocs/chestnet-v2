@@ -17,10 +17,11 @@ export default defineRailway(() => {
 
   // One container: migrations run at startup, then uvicorn. A single replica, because SQLite is a local file.
   const api = service("api", {
-    // Only server/ changes redeploy; app-only commits leave the API alone.
-    source: github("sampocs/chestnet-v2", { branch: "main", rootDirectory: "server" }),
+    // Every push to main redeploys. No watch patterns: Railway judged a PR's merge commit by its own (empty) file
+    // list and skipped it, so server changes merged through a PR never shipped. An app-only push costs a few seconds
+    // of downtime, which the app's outbox absorbs.
     // Railway builds the Dockerfile in the root directory without being told to.
-    build: { watchPatterns: ["/server/**"] },
+    source: github("sampocs/chestnet-v2", { branch: "main", rootDirectory: "server" }),
     deploy: { healthcheckPath: "/health", requiredMountPath: DATA_MOUNT },
     replicas: { [REGION]: 1 },
     volumeMounts: { [DATA_MOUNT]: apiData },
