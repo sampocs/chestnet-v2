@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Switch, Platform, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -47,6 +47,10 @@ export function AccountSheet({ isOpen, onClose }: AccountSheetProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
+  // Async results can land after the sheet closed; they must not repopulate state the close just cleared.
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
   // progress: 0 = parked below the screen, 1 = open. dragY: swipe-down offset.
   const progress = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -73,7 +77,7 @@ export function AccountSheet({ isOpen, onClose }: AccountSheetProps) {
     try {
       await action();
     } catch {
-      setError(failureMessage);
+      if (isOpenRef.current) setError(failureMessage);
     } finally {
       setIsBusy(false);
     }
@@ -86,6 +90,7 @@ export function AccountSheet({ isOpen, onClose }: AccountSheetProps) {
   const handleSignOut = (force: boolean) =>
     runAction(async () => {
       const { blockedBy } = await sync.signOut(force);
+      if (!isOpenRef.current) return;
       setConfirm(blockedBy > 0 ? { kind: 'signOut', pending: blockedBy } : NO_CONFIRM);
     }, OFFLINE_FAILED);
 

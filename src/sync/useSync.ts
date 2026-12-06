@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 import * as Network from 'expo-network';
 import { getApiUrl } from './apiUrl';
@@ -16,51 +16,84 @@ const OUTBOX_DEBOUNCE_MS = 1000;
 export function useSync(args: { store: SyncStore; isLoaded: boolean; outboxLength: number }): SyncApi {
   const { store, isLoaded, outboxLength } = args;
   const controller = useMemo(
-    () => createSyncController({ store, transport: createHttpTransport({ baseUrl: getApiUrl(), getSessionKey }) }),
+    () =>
+      createSyncController({
+        store,
+        transport: createHttpTransport({ baseUrl: getApiUrl(), getSessionKey }),
+      }),
     [store],
   );
 
   // Launch: catch up with other devices as soon as saved data is in.
   useEffect(() => {
-    if (isLoaded && store.getState().account) controller.request();
+    requestOnLaunch({
+      controller,
+      isLoaded,
+      isSignedIn: store.getState().account !== null,
+    });
   }, [isLoaded, store, controller]);
 
   // Foreground and reconnect. runSync is a no-op while signed out, so these need no account check.
   useEffect(() => {
     if (!isLoaded) return;
-    const appState = AppState.addEventListener('change', (status) => {
-      if (status === 'active') controller.request();
-    });
-    const network = Network.addNetworkStateListener((event) => {
-      if (event.isConnected) controller.request();
-    });
-    return () => {
-      appState.remove();
-      network.remove();
-    };
+    return attachSyncTriggers(controller);
   }, [isLoaded, controller]);
 
-  // Debounced upload after the outbox grows. Only growth restarts the timer; a run shrinking the outbox doesn't cancel it.
-  const previousOutboxLength = useRef(outboxLength);
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Debounced upload after the outbox grows.
+  const debouncer = useMemo(() => createOutboxDebouncer(() => controller.request()), [controller]);
   useEffect(() => {
-    const grew = outboxLength > previousOutboxLength.current;
-    previousOutboxLength.current = outboxLength;
-    if (!isLoaded || !grew) return;
-
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => {
-      debounceTimer.current = null;
-      controller.request();
-    }, OUTBOX_DEBOUNCE_MS);
-  }, [outboxLength, isLoaded, controller]);
-
-  useEffect(
-    () => () => {
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    },
-    [],
-  );
+    if (isLoaded) debouncer.update(outboxLength);
+  }, [outboxLength, isLoaded, debouncer]);
+  useEffect(() => debouncer.cancel, [debouncer]);
 
   return controller;
+}
+
+// Requests a run when the app returns to the foreground or the network comes back. Returns the detach function.
+export function attachSyncTriggers(controller: Pick<SyncApi, 'request'>): () => void {
+  const appState = AppState.addEventListener('change', (status) => {
+    if (status === 'active') controller.request();
+  });
+  const network = Network.addNetworkStateListener((event) => {
+    if (event.isConnected) controller.request();
+  });
+  return () => {
+    appState.remove();
+    network.remove();
+  };
+}
+
+// Only growth restarts the timer; a run shrinking the outbox doesn't cancel a pending upload.
+export function createOutboxDebouncer(onFire: () => void): {
+  update(length: number): void;
+  cancel(): void;
+} {
+  let previousLength: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  return {
+    update(length) {
+      const grew = previousLength !== null && length > previousLength;
+      previousLength = length;
+      if (!grew) return;
+      cancel();
+      timer = setTimeout(() => {
+        timer = null;
+        onFire();
+      }, OUTBOX_DEBOUNCE_MS);
+    },
+    cancel,
+  };
+}
+
+// Launch catch-up: only once saved data is in, and only when there is an account to sync.
+export function requestOnLaunch(args: {
+  controller: Pick<SyncApi, 'request'>;
+  isLoaded: boolean;
+  isSignedIn: boolean;
+}): void {
+  if (args.isLoaded && args.isSignedIn) args.controller.request();
 }

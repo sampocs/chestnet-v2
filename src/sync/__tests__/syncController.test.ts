@@ -14,7 +14,7 @@ jest.mock('expo-apple-authentication', () => ({
 import * as SecureStore from 'expo-secure-store';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import type { Purchase } from '../../types';
-import { NetworkError } from '../engine';
+import { NetworkError, UnauthorizedError } from '../engine';
 import type { SyncStore } from '../engine';
 import { createSyncController, DEV_USER_NAME } from '../syncController';
 import type { HttpTransport, SignInResult } from '../transport';
@@ -174,6 +174,20 @@ describe('deleteAccount', () => {
 
     expect(store.getState().account?.userId).toBe(USER);
     expect(store.getState().weeks[WEEK].purchases).toHaveLength(1);
+  });
+
+  it('drops the session but keeps local data when the server answers 401', async () => {
+    const store = createTestStore(withPurchases(['p1']));
+    const { transport, controller } = setup(store);
+    await controller.signInDev();
+    transport.deleteAccount.mockRejectedValueOnce(new UnauthorizedError('401'));
+
+    await expect(controller.deleteAccount()).resolves.toBeUndefined();
+
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('chestnut.sessionKey');
+    expect(store.getState().account).toBeNull();
+    expect(store.getState().weeks[WEEK].purchases).toHaveLength(1);
+    expect(store.getState().sync.notice).not.toBeNull();
   });
 
   it('clears the session and the device once the server deleted the account', async () => {

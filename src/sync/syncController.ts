@@ -1,5 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { createSyncScheduler, isSameAccount, runSync, signInAndMerge } from './engine';
+import { createSyncScheduler, isSameAccount, UnauthorizedError, runSync, signInAndMerge } from './engine';
 import type { SyncStore } from './engine';
 import { clearSessionKey, setSessionKey } from './session';
 import type { HttpTransport, SignInResult } from './transport';
@@ -87,9 +87,17 @@ export function createSyncController(args: { store: SyncStore; transport: HttpTr
       return { blockedBy: 0 };
     },
 
-    // Throws (leaving the device signed in) when the server can't be reached.
+    // Throws (leaving the device signed in) when the server can't be reached. A 401 means the session is already
+    // gone, so drop it like a failed sync run does (local data stays, with a notice) instead of looking offline.
     async deleteAccount() {
-      await transport.deleteAccount();
+      try {
+        await transport.deleteAccount();
+      } catch (error) {
+        if (!(error instanceof UnauthorizedError)) throw error;
+        await clearSessionKey();
+        store.dispatch({ type: 'DROP_SESSION' });
+        return;
+      }
       await clearLocalAccount();
     },
   };
