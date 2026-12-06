@@ -332,6 +332,20 @@ describe('createSyncScheduler', () => {
     expect(runs).toBe(2);
   });
 
+  it('does not drop a request made just as the loop finishes', async () => {
+    let runs = 0;
+    const scheduler = createSyncScheduler(async () => {
+      runs++;
+      // Lands in the microtask gap after the loop's last rerun check, before it is marked finished.
+      if (runs === 1) void Promise.resolve().then(() => undefined).then(() => scheduler.request());
+    });
+
+    scheduler.request();
+    await scheduler.idle();
+
+    expect(runs).toBe(2);
+  });
+
   it('keeps running after a failed run', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     let runs = 0;

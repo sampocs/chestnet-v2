@@ -101,15 +101,20 @@ export function createSyncScheduler(run: () => Promise<void>): { request(): void
   let active: Promise<void> | null = null;
   let rerun = false;
 
+  // Clears `active` synchronously after the last rerun check, so no request can land between the two and be lost.
   const loop = async (): Promise<void> => {
-    do {
-      rerun = false;
-      try {
-        await run();
-      } catch (error) {
-        console.warn('Sync run failed', error);
-      }
-    } while (rerun);
+    try {
+      do {
+        rerun = false;
+        try {
+          await run();
+        } catch (error) {
+          console.warn('Sync run failed', error);
+        }
+      } while (rerun);
+    } finally {
+      active = null;
+    }
   };
 
   return {
@@ -118,9 +123,7 @@ export function createSyncScheduler(run: () => Promise<void>): { request(): void
         rerun = true;
         return;
       }
-      active = loop().finally(() => {
-        active = null;
-      });
+      active = loop();
     },
     async idle() {
       while (active) await active;
