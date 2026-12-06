@@ -139,13 +139,16 @@ A scheduler serialises runs and merges triggers that arrive mid-run into one rer
 
 ### First sign-in on a device (`SIGN_IN` merge)
 
-1. Store the session key, then set `account`. The `position` starts at 0.
-2. **Pull everything first:** run the pull loop with no outbox. It overwrites local week budgets and the default only where the server has a row.
-3. **Upload the local data.**
-   - **Purchases:** seed the outbox with an `upsert_purchase` for every local purchase. That's the union by id, with no duplicates possible.
+The server wins on first sign-in.
+
+1. Store the session key, then set `account`. The `position` starts at 0 and the outbox is empty.
+2. **Pull everything first:** run the pull loop to the end. With nothing queued, every server row is applied: server purchases replace local copies with the same id, server deletions remove local copies, and server week budgets and the default overwrite local ones. While pulling, collect every purchase id the server returned (live or deleted), the weeks with a budget row, and whether a settings row came back.
+3. **Upload what the server lacks**, judged against the device's data from just before sign-in:
+   - **Purchases:** an `upsert_purchase` only for local purchases whose id the server has never returned, live or deleted. A stale local copy never overwrites a server edit, and nothing deleted on another device is resurrected. Each record (including its position) is taken from the state after the pull.
    - **Week budgets:** a `set_week_budget` for each local week whose budget differs from the default and for which the server has no row.
    - **Default budget:** a `set_default_budget` only if the server had no settings row.
 4. Then push, followed by a normal run.
+5. If the first pull fails, undo the sign-in (sign back out, keep local data) so a later sign-in redoes the whole merge.
 
 ### Sign out
 

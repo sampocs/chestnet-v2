@@ -1,6 +1,7 @@
 import type { AppData } from '../types';
 import type { Action } from '../context/AppContext';
 import { mergeOnSignIn } from './mergeOnSignIn';
+import type { ServerHad } from './mergeOnSignIn';
 import { clearSessionKey } from './session';
 import { ChangeKind, PUSH_BATCH } from './types';
 import type { Account, Change, OutboxEntry, PullPage, PushResult } from './types';
@@ -31,11 +32,6 @@ export class UnauthorizedError extends Error {}
 // The user signed out (or into another account) while a request was in flight; its result no longer applies.
 class AccountChangedError extends Error {}
 
-interface ServerKeys {
-  weekStarts: Set<string>;
-  settings: boolean;
-}
-
 // One sync run: push the whole outbox, then pull everything new. Never throws for offline or 401.
 export async function runSync(store: SyncStore, transport: SyncTransport): Promise<void> {
   const account = store.getState().account;
@@ -61,7 +57,9 @@ export async function pullAll(store: SyncStore, transport: SyncTransport): Promi
   await pullPages(store, transport, account);
 }
 
-// First sign-in on this device: merges local data with whatever the account already holds on the server.
+// First sign-in on this device: the server wins. Everything the account holds is pulled first (with an empty
+// outbox, so server rows replace overlapping local ones and server deletions remove local copies), then only
+// local data the server has never seen is uploaded.
 // If the initial pull fails, the sign-in is undone (and the error rethrown) so the merge is never skipped.
 export async function signInAndMerge(args: {
   store: SyncStore;
@@ -72,14 +70,10 @@ export async function signInAndMerge(args: {
   store.dispatch({ type: 'SIGN_IN', account });
   const local = store.getState();
 
-  // Purchases are queued before the pull so the pull skips them: the device's copy of a purchase both sides
-  // have wins, and any edit made while the pull is in flight is queued after (and so overrides) this upload.
-  const nothingOnServer: ServerKeys = { weekStarts: new Set(), settings: true };
-  store.dispatch({ type: 'ENQUEUE', changes: mergeOnSignIn(local, nothingOnServer).filter(isPurchaseChange) });
-
-  const serverHad: ServerKeys = { weekStarts: new Set(), settings: false };
+  const serverHad: ServerHad = { purchaseIds: new Set(), weekStarts: new Set(), settings: false };
   try {
     await pullPages(store, transport, account, (page) => {
+      for (const { id } of page.purchases) serverHad.purchaseIds.add(id);
       for (const { weekStart } of page.weekBudgets) serverHad.weekStarts.add(weekStart);
       if (page.settings) serverHad.settings = true;
     });
@@ -89,14 +83,14 @@ export async function signInAndMerge(args: {
     throw error;
   }
 
-  // Budgets only fill gaps on the server, judged against the device's data from before the pull.
   // A budget edited during the pull is already queued, and is newer than anything computed here.
-  const pending = pendingBudgetKeys(store.getState());
-  const budgetChanges = mergeOnSignIn(local, serverHad).filter((change) => {
+  const current = store.getState();
+  const pending = pendingBudgetKeys(current);
+  const changes = mergeOnSignIn({ local, current, serverHad }).filter((change) => {
     const key = budgetKey(change);
-    return key !== null && !pending.has(key);
+    return key === null || !pending.has(key);
   });
-  store.dispatch({ type: 'ENQUEUE', changes: budgetChanges });
+  store.dispatch({ type: 'ENQUEUE', changes });
 
   await runSync(store, transport);
 }
@@ -205,10 +199,6 @@ function assertSameAccount(store: SyncStore, account: Account): void {
 
 export function isSameAccount(current: Account | null, expected: Account): boolean {
   return current?.userId === expected.userId;
-}
-
-function isPurchaseChange(change: Change): boolean {
-  return change.kind === ChangeKind.UpsertPurchase || change.kind === ChangeKind.DeletePurchase;
 }
 
 function budgetKey(change: Change): string | null {

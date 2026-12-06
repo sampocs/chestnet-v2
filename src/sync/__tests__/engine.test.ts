@@ -24,7 +24,7 @@ import {
 import type { SyncStore, SyncTransport } from '../engine';
 import { flattenPurchases } from '../recordChanges';
 import { ChangeKind } from '../types';
-import type { Change, OutboxEntry } from '../types';
+import type { Change, OutboxEntry, PulledPurchase, SyncedPurchase } from '../types';
 import { createFakeServer } from './fakeServer';
 import { createTestStore, emptyData } from './testStore';
 
@@ -46,6 +46,10 @@ function signedInStore(purchases: Purchase[] = []): SyncStore {
 
 function upsert(purchase: Purchase, position = 0, bucket = Bucket.Everyday): Change {
   return { kind: ChangeKind.UpsertPurchase, purchase: { ...purchase, bucket, position } };
+}
+
+function stripDeleted({ deleted: _deleted, ...purchase }: PulledPurchase): SyncedPurchase {
+  return purchase;
 }
 
 function allIds(data: AppData): string[] {
@@ -255,7 +259,7 @@ describe('runSync', () => {
 });
 
 describe('signInAndMerge', () => {
-  it('merges overlapping server and device data without duplicates', async () => {
+  it('keeps the server copy of a purchase both sides have and uploads the rest', async () => {
     const server = createFakeServer();
     const transport = server.transportFor(USER);
     server.apply(USER, [
@@ -281,11 +285,12 @@ describe('signInAndMerge', () => {
     expect(state.sync.outbox).toEqual([]);
     expect(allIds(state).sort()).toEqual(['p1', 'p2', 'p3']);
     const device = flattenPurchases(state);
-    expect(device.get('p2')?.amount).toBe(77);
+    expect(device.get('p2')?.amount).toBe(20);
 
     const live = server.livePurchases(USER);
     expect(live.map((p) => p.id).sort()).toEqual(['p1', 'p2', 'p3']);
-    expect(live.find((p) => p.id === 'p2')?.amount).toBe(77);
+    expect(live.find((p) => p.id === 'p2')?.amount).toBe(20);
+    expect(live.find((p) => p.id === 'p3')?.amount).toBe(30);
     for (const { position: _position, deleted: _deleted, ...purchase } of live) {
       expect(device.get(purchase.id)).toMatchObject(purchase);
     }
@@ -297,6 +302,50 @@ describe('signInAndMerge', () => {
     expect(server.rows(USER).settings?.defaultBudget).toBe(350);
     expect(server.rows(USER).weekBudgets.get(OTHER_WEEK)?.budget).toBe(600);
     expect(state.weeks[OTHER_WEEK].budget).toBe(600);
+  });
+
+  it('drops a purchase deleted on the server instead of resurrecting it', async () => {
+    const server = createFakeServer();
+    server.apply(USER, [upsert(buy('p4', 40)), { kind: ChangeKind.DeletePurchase, id: 'p4' }]);
+    const store = createTestStore(
+      emptyData({ weeks: { [WEEK]: { startDate: WEEK, budget: 400, purchases: [buy('p4', 40), buy('p5')] } } }),
+    );
+
+    await signInAndMerge({ store, transport: server.transportFor(USER), account: ACCOUNT });
+
+    expect(allIds(store.getState())).toEqual(['p5']);
+    expect(server.livePurchases(USER).map((p) => p.id)).toEqual(['p5']);
+    expect(server.rows(USER).purchases.get('p4')?.deleted).toBe(true);
+  });
+
+  it('uploads everything to an empty account', async () => {
+    const server = createFakeServer();
+    const purchases = Array.from({ length: 150 }, (_, index) => buy(`p${index}`, index + 1));
+    const store = createTestStore(
+      emptyData({
+        defaultBudget: 400,
+        weeks: {
+          [WEEK]: { startDate: WEEK, budget: 450, purchases },
+          [OTHER_WEEK]: { startDate: OTHER_WEEK, budget: 400, purchases: [] },
+        },
+        extraneous: [buy('x1', 900, '2026-10-01')],
+      }),
+    );
+    const before = flattenPurchases(store.getState());
+
+    await signInAndMerge({ store, transport: server.transportFor(USER), account: ACCOUNT });
+
+    const state = store.getState();
+    expect(state.sync.outbox).toEqual([]);
+    expect(flattenPurchases(state)).toEqual(before);
+    const live = server.livePurchases(USER);
+    expect(live).toHaveLength(151);
+    for (const purchase of live) expect(before.get(purchase.id)).toEqual(stripDeleted(purchase));
+
+    // Only the explicitly changed week goes up; the default budget fills the empty settings row.
+    expect(server.rows(USER).weekBudgets.get(WEEK)?.budget).toBe(450);
+    expect(server.rows(USER).weekBudgets.has(OTHER_WEEK)).toBe(false);
+    expect(server.rows(USER).settings?.defaultBudget).toBe(400);
   });
 
   it('uploads the default budget when the server has no settings', async () => {
