@@ -191,6 +191,6 @@ describe('recordChanges', () => {
   it('an unchanged state emits nothing', () => {
     const prev = stateWith({ weeks: { [WEEK]: week(WEEK, [buy('a', '2026-12-01')]) } });
 
-    expect(recordChanges(prev, prev, { type: 'SET_PURCHASES', weekStart: WEEK, purchases: prev.weeks[WEEK].purchases })).toEqual([]);
+    expect(run(prev, { type: 'SET_PURCHASES', weekStart: WEEK, purchases: [...prev.weeks[WEEK].purchases] })).toEqual([]);
   });
 });

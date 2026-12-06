@@ -15,9 +15,13 @@ interface PendingKeys {
 export function applyPull(data: AppData, page: PullPage): AppData {
   const pending = pendingKeys(data);
 
+  // Settings go first so a week created by a pulled purchase below uses the server's default budget.
+  const defaultBudget =
+    page.settings && !pending.defaultBudget ? page.settings.defaultBudget : data.defaultBudget;
+
   const withPurchases = page.purchases
     .filter((purchase) => !pending.ids.has(purchase.id))
-    .reduce(applyPurchase, data);
+    .reduce(applyPurchase, { ...data, defaultBudget });
 
   const weeks = { ...withPurchases.weeks };
   for (const { weekStart, budget } of page.weekBudgets) {
@@ -25,12 +29,9 @@ export function applyPull(data: AppData, page: PullPage): AppData {
     weeks[weekStart] = { ...(weeks[weekStart] ?? emptyWeek(weekStart, budget)), budget };
   }
 
-  const defaultBudget =
-    page.settings && !pending.defaultBudget ? page.settings.defaultBudget : withPurchases.defaultBudget;
   return {
     ...withPurchases,
     weeks,
-    defaultBudget,
     sync: { ...withPurchases.sync, position: page.position },
   };
 }

@@ -182,6 +182,23 @@ describe('applyPull', () => {
     expect(result.defaultBudget).toBe(300);
   });
 
+  it('creates a week for a pulled purchase using the page settings default budget', () => {
+    const result = applyPull(
+      stateWith({ defaultBudget: 300 }),
+      page({ settings: { defaultBudget: 555 }, purchases: [pulled('a', '2026-12-02')] }),
+    );
+
+    expect(result.weeks[WEEK].budget).toBe(555);
+  });
+
+  it('creates a week using the local default budget when set_default_budget is pending', () => {
+    const data = stateWith({ defaultBudget: 300 }, [{ kind: ChangeKind.SetDefaultBudget, budget: 300 }]);
+
+    const result = applyPull(data, page({ settings: { defaultBudget: 555 }, purchases: [pulled('a', '2026-12-02')] }));
+
+    expect(result.weeks[WEEK].budget).toBe(300);
+  });
+
   it('sets sync.position to the page position and does not mutate the input', () => {
     const data = stateWith({ weeks: { [WEEK]: week(WEEK, [buy('a', '2026-12-01')]) } });
     const snapshot = JSON.parse(JSON.stringify(data));
