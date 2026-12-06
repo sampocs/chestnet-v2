@@ -134,7 +134,7 @@ A scheduler serialises runs and merges triggers that arrive mid-run into one rer
   - Create a session with `secrets.token_urlsafe(32)`, storing only its sha256 hash.
   - Return `{ sessionKey, userId, email }`.
 - **Sessions never expire.** Only `POST /auth/logout`, which sets `revoked_at`, and `DELETE /account` end them.
-- **`POST /auth/dev { name }`:** exists only when the env `ALLOW_DEV_LOGIN=1`, which is never set on Railway. It finds or creates the user with `apple_sub = "dev:<name>"`. Debug builds show a "Dev sign in" button in the account sheet that calls it with `name = "maestro"`.
+- **`POST /auth/dev { name }`:** exists only when the env `ALLOW_DEV_LOGIN=1`, which is never set on Railway. It finds or creates the user with `apple_sub = "dev:<name>"`. Debug builds show a "Dev sign in" button in the account sheet that calls it with `name = "Dev user"`.
 - **`DELETE /account`:** deletes the user's purchases, week_budgets, settings, sessions and user row in one transaction.
 
 ### First sign-in on a device (`SIGN_IN` merge)

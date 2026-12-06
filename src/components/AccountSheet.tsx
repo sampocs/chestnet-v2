@@ -138,7 +138,8 @@ export function AccountSheet({ isOpen, onClose }: AccountSheetProps) {
         testID="dark-mode-switch"
         value={isDark}
         onValueChange={toggleTheme}
-        trackColor={{ true: colors.primary, false: colors.track }}
+        trackColor={{ true: colors.primary, false: colors.textTertiary }}
+        ios_backgroundColor={colors.textTertiary}
       />
     </View>
   );
@@ -182,7 +183,7 @@ export function AccountSheet({ isOpen, onClose }: AccountSheetProps) {
     confirm.kind === 'signOut' ? (
       <View style={styles.confirm}>
         <Text style={styles.confirmText}>
-          {confirm.pending} changes haven't synced and will be lost. Sign out anyway?
+          {confirm.pending} {confirm.pending === 1 ? "change hasn't" : "changes haven't"} synced and will be lost. Sign out anyway?
         </Text>
         <View style={styles.confirmButtons}>
           <Pressable

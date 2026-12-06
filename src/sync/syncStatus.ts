@@ -1,3 +1,4 @@
+import { OFFLINE_ERROR } from './engine';
 import type { SyncState } from './types';
 
 const MINUTE_MS = 60 * 1000;
@@ -19,7 +20,11 @@ export function formatRelativeTime(iso: string, now: Date): string {
 // The account sheet's Sync row. Pending changes read as "Syncing…" until a run fails, then as waiting offline.
 export function syncStatusText(sync: SyncState, now: Date): string {
   const pending = sync.outbox.length;
-  if (pending > 0 && sync.lastError) return `${pending} changes waiting · offline`;
+  if (pending > 0 && sync.lastError) {
+    const noun = pending === 1 ? 'change' : 'changes';
+    const reason = sync.lastError === OFFLINE_ERROR ? 'offline' : 'sync failed';
+    return `${pending} ${noun} waiting · ${reason}`;
+  }
   if (pending > 0 || !sync.lastSyncedAt) return SYNCING_TEXT;
   return `✓ Up to date · ${formatRelativeTime(sync.lastSyncedAt, now)}`;
 }

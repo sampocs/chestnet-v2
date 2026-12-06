@@ -64,6 +64,14 @@ describe('syncStatusText', () => {
     expect(syncStatusText(sync({ outbox: entries(3), lastError: 'offline' }), NOW)).toBe('3 changes waiting · offline');
   });
 
+  it('says sync failed for a non-offline error', () => {
+    expect(syncStatusText(sync({ outbox: entries(2), lastError: 'HTTP 500' }), NOW)).toBe('2 changes waiting · sync failed');
+  });
+
+  it('uses the singular for one waiting change', () => {
+    expect(syncStatusText(sync({ outbox: entries(1), lastError: 'offline' }), NOW)).toBe('1 change waiting · offline');
+  });
+
   it('is up to date when an error left nothing pending', () => {
     expect(syncStatusText(sync({ lastError: 'offline', lastSyncedAt: ago(0) }), NOW)).toBe('✓ Up to date · just now');
   });

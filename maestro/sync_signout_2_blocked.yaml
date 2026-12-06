@@ -15,7 +15,7 @@ appId: com.pochyly.chestnut
 - tapOn:
     id: "sign-out"
 - extendedWaitUntil:
-    visible: ".*1 changes? haven't synced and will be lost.*"
+    visible: ".*1 (change hasn't|changes haven't) synced and will be lost.*"
     timeout: 15000
 - tapOn: "Cancel"
 - assertVisible:

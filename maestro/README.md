@@ -18,7 +18,7 @@ Each `run_sync_*.sh` deletes `server/chestnut-dev.db`, starts `make server-dev` 
 | Script | Flows | What it proves |
 | --- | --- | --- |
 | `run_sync_signin.sh` | `sync_signin.yaml` | Dev sign in on a fresh install reaches "Up to date"; "Synced lunch" ($12) syncs (status back to "Up to date", no badge) and is on the server once |
-| `run_sync_offline.sh` | `sync_offline_1_signin` → server stopped → `sync_offline_2_add` → server restarted → `sync_offline_3_synced` | "While offline" added with the server down shows the badge and "1 changes waiting · offline"; returning to the foreground syncs it; both rows appear once on the device and once on the server |
+| `run_sync_offline.sh` | `sync_offline_1_signin` → server stopped → `sync_offline_2_add` → server restarted → `sync_offline_3_synced` | "While offline" added with the server down shows the badge and "1 change waiting · offline"; returning to the foreground syncs it; both rows appear once on the device and once on the server |
 | `run_sync_two_devices.sh` | `sync_first_device` on A, `sync_second_device` on B | Installs the same debug build on "iPhone 17 Pro" (A) and "iPhone 17" (B, booted if needed). A adds "From A"; a fresh B signing in as the same dev user shows `purchase-row-From A` exactly once; the server has it once |
 | `run_sync_signout.sh` | `sync_signout_1_signin` → server stopped → `sync_signout_2_blocked` → server restarted → `sync_signout_3_signout` | Sign out with an unsynced purchase asks first ("1 changes haven't synced…"), Cancel keeps the account; once the server is back the change syncs and Sign out returns to "Back up and sync" |
 
