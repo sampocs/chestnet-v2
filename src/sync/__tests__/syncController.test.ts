@@ -146,6 +146,21 @@ describe('signOut', () => {
     expect(store.getState().account).toBeNull();
     expect(store.getState().weeks).toEqual({});
   });
+
+  it.each([false, true])('keeps local data when the session drops during the final run (force=%s)', async (force) => {
+    const store = createTestStore(withPurchases([]));
+    const { server, transport, controller } = setup(store);
+    await controller.signInDev();
+    store.dispatch({ type: 'ADD_PURCHASE', weekStart: WEEK, purchase: buy('p1') });
+    server.setUnauthorized(true);
+    jest.clearAllMocks();
+
+    await expect(controller.signOut(force)).resolves.toEqual({ blockedBy: 0 });
+
+    expect(transport.logout).not.toHaveBeenCalled();
+    expect(store.getState().account).toBeNull();
+    expect(store.getState().weeks[WEEK].purchases.map((p) => p.id)).toEqual(['p1']);
+  });
 });
 
 describe('deleteAccount', () => {

@@ -1,5 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { createSyncScheduler, runSync, signInAndMerge } from './engine';
+import { createSyncScheduler, isSameAccount, runSync, signInAndMerge } from './engine';
 import type { SyncStore } from './engine';
 import { clearSessionKey, setSessionKey } from './session';
 import type { HttpTransport, SignInResult } from './transport';
@@ -69,9 +69,15 @@ export function createSyncController(args: { store: SyncStore; transport: HttpTr
     },
 
     // Gives pending changes one last chance to upload; unless forced, refuses to throw away what didn't make it.
+    // If the session dropped meanwhile (a 401 on that last run), the device is already signed out and its local
+    // data is the only copy of the unsynced edits, so leave it untouched rather than wiping it.
     async signOut(force: boolean) {
+      const account = store.getState().account;
       scheduler.request();
       await scheduler.idle();
+
+      const current = store.getState().account;
+      if (!account || !current || !isSameAccount(current, account)) return { blockedBy: 0 };
 
       const pending = store.getState().sync.outbox.length;
       if (pending > 0 && !force) return { blockedBy: pending };
