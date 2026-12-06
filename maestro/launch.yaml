@@ -1,8 +1,10 @@
 appId: com.pochyly.chestnut
 ---
-# Fresh install: clearState wipes AsyncStorage so earlier runs never leak in.
+# Fresh install: clearState wipes AsyncStorage and clearKeychain wipes the SecureStore session key,
+# so earlier runs (signed in or not) never leak in.
 - launchApp:
     clearState: true
+    clearKeychain: true
 - extendedWaitUntil:
     visible:
       id: "tab-extraneous"

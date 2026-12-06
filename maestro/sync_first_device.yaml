@@ -1,0 +1,11 @@
+appId: com.pochyly.chestnut
+---
+# Two-device part 1, on device A: sign in and sync "From A".
+- runFlow: launch.yaml
+- runFlow: sync_sign_in.yaml
+- runFlow:
+    file: sync_add_everyday.yaml
+    env:
+      NAME: "From A"
+      AMOUNT: "9"
+- runFlow: sync_assert_up_to_date.yaml

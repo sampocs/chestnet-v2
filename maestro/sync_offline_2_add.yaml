@@ -1,0 +1,24 @@
+appId: com.pochyly.chestnut
+---
+# Offline part 2 (server down): the new purchase stays local and the app says so.
+# No launchApp: this continues the session part 1 left running.
+- runFlow:
+    file: sync_add_everyday.yaml
+    env:
+      NAME: "While offline"
+      AMOUNT: "7"
+
+# The debounced push fails, so the header badge appears and the sheet reports one change waiting.
+- extendedWaitUntil:
+    visible:
+      id: "sync-badge"
+    timeout: 15000
+- tapOn:
+    id: "account-button"
+- extendedWaitUntil:
+    visible:
+      id: "sync-status"
+      text: ".*1 changes? waiting.*offline.*"
+    timeout: 5000
+- tapOn:
+    id: "account-close"

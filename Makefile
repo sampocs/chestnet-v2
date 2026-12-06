@@ -29,6 +29,15 @@ MAESTRO_PATH := /opt/homebrew/opt/openjdk@17/bin:$(HOME)/.maestro/bin:$(PATH)
 maestro:
 	@PATH="$(MAESTRO_PATH)" maestro $(if $(MAESTRO_DEVICE),--device $(MAESTRO_DEVICE)) test maestro/extraneous_add.yaml maestro/move_buckets.yaml maestro/history_monthly.yaml maestro/week_swipe.yaml
 
+# The sync flows start and stop their own local server (port 8000, fresh dev DB) and need a debug build whose
+# Metro was started with EXPO_PUBLIC_API_URL=http://localhost:8000; see maestro/README.md.
+.PHONY: maestro-sync
+maestro-sync:
+	maestro/run_sync_signin.sh
+	maestro/run_sync_offline.sh
+	maestro/run_sync_two_devices.sh
+	maestro/run_sync_signout.sh
+
 # The sync API (server/): run it locally with dev login enabled, or run its tests.
 .PHONY: server-dev server-test
 server-dev:
