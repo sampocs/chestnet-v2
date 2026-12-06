@@ -1,3 +1,5 @@
+import type { Account, SyncState } from '../sync/types';
+
 export interface Purchase {
   id: string;
   name: string;
@@ -15,6 +17,8 @@ export interface AppData {
   weeks: Record<string, Week>;
   defaultBudget: number;
   extraneous: Purchase[]; // large/irregular purchases, outside the weekly budget
+  account: Account | null; // null when signed out; the app works fully offline without one
+  sync: SyncState;
 }
 
 export enum Bucket {

@@ -1,17 +1,28 @@
 import React, {
   createContext,
   useContext,
-  useReducer,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useCallback,
 } from 'react';
+import * as Crypto from 'expo-crypto';
 import type { AppData, Purchase } from '../types';
 import { getWeekStart, parseDate } from '../utils/dates';
-import { loadAppData, saveAppData } from '../utils/storage';
+import { DEFAULT_APP_DATA, loadAppData, saveAppData } from '../utils/storage';
 import { USE_SEED_DATA, generateSeedData } from '../utils/seedData';
+import { applyPull } from '../sync/applyPull';
+import { recordChanges } from '../sync/recordChanges';
+import { EMPTY_SYNC } from '../sync/types';
+import type { Account, Change, OutboxEntry, PullPage } from '../sync/types';
+import type { SyncStore } from '../sync/engine';
+import type { SyncApi } from '../sync/syncController';
+import { useSync } from '../sync/useSync';
 
-type Action =
+export const SESSION_DROPPED_NOTICE = 'You were signed out. Sign in to sync again.';
+
+export type Action =
   | { type: 'LOAD_DATA'; payload: AppData }
   | { type: 'ADD_PURCHASE'; weekStart: string; purchase: Purchase }
   | { type: 'EDIT_PURCHASE'; weekStart: string; purchase: Purchase }
@@ -26,7 +37,31 @@ type Action =
   | { type: 'DELETE_EXTRANEOUS'; purchaseId: string }
   | { type: 'RESTORE_EXTRANEOUS'; purchase: Purchase; index: number }
   | { type: 'MOVE_TO_EXTRANEOUS'; weekStart: string; purchaseId: string; purchase: Purchase }
-  | { type: 'MOVE_TO_EVERYDAY'; purchaseId: string; purchase: Purchase };
+  | { type: 'MOVE_TO_EVERYDAY'; purchaseId: string; purchase: Purchase }
+  | { type: 'APPLY_PULL'; page: PullPage }
+  | { type: 'REMOVE_OUTBOX'; ids: string[] }
+  | { type: 'SET_SYNC_STATUS'; lastError?: string | null; lastSyncedAt?: string; notice?: string | null }
+  | { type: 'SIGN_IN'; account: Account }
+  | { type: 'ENQUEUE'; changes: Change[] }
+  | { type: 'SIGN_OUT_CLEAR' }
+  | { type: 'DROP_SESSION' };
+
+// Actions that change the user's data on this device; only these are recorded into the sync outbox.
+export const LOCAL_MUTATIONS: ReadonlySet<Action['type']> = new Set<Action['type']>([
+  'ADD_PURCHASE',
+  'EDIT_PURCHASE',
+  'DELETE_PURCHASE',
+  'MOVE_PURCHASE',
+  'RESTORE_PURCHASE',
+  'SET_BUDGET',
+  'SET_PURCHASES',
+  'ADD_EXTRANEOUS',
+  'EDIT_EXTRANEOUS',
+  'DELETE_EXTRANEOUS',
+  'RESTORE_EXTRANEOUS',
+  'MOVE_TO_EXTRANEOUS',
+  'MOVE_TO_EVERYDAY',
+]);
 
 export function appReducer(state: AppData, action: Action): AppData {
   switch (action.type) {
@@ -231,25 +266,87 @@ export function appReducer(state: AppData, action: Action): AppData {
       };
     }
 
+    case 'APPLY_PULL':
+      return applyPull(state, action.page);
+
+    case 'REMOVE_OUTBOX': {
+      const removed = new Set(action.ids);
+      return { ...state, sync: { ...state.sync, outbox: state.sync.outbox.filter((e) => !removed.has(e.id)) } };
+    }
+
+    case 'SET_SYNC_STATUS':
+      return {
+        ...state,
+        sync: {
+          ...state.sync,
+          lastError: action.lastError !== undefined ? action.lastError : state.sync.lastError,
+          lastSyncedAt: action.lastSyncedAt ?? state.sync.lastSyncedAt,
+          notice: action.notice !== undefined ? action.notice : state.sync.notice,
+        },
+      };
+
+    case 'SIGN_IN':
+      return { ...state, account: action.account, sync: EMPTY_SYNC };
+
+    // Entries need generated ids and timestamps, so createRecordingReducer appends them.
+    case 'ENQUEUE':
+      return state;
+
+    case 'SIGN_OUT_CLEAR':
+      return DEFAULT_APP_DATA;
+
+    // The server rejected the session: keep local data but stop syncing, and drop changes that can no longer be pushed.
+    case 'DROP_SESSION':
+      return { ...state, account: null, sync: { ...state.sync, outbox: [], notice: SESSION_DROPPED_NOTICE } };
+
     default:
       return state;
   }
 }
 
+// Wraps appReducer so that, while signed in, every local mutation also queues its diff for pushing.
+export function createRecordingReducer(
+  makeId: () => string,
+  now: () => string,
+): (state: AppData, action: Action) => AppData {
+  const enqueue = (state: AppData, changes: Change[]): AppData => {
+    if (changes.length === 0) return state;
+    const entries: OutboxEntry[] = changes.map((change) => ({ id: makeId(), createdAt: now(), change }));
+    return { ...state, sync: { ...state.sync, outbox: [...state.sync.outbox, ...entries] } };
+  };
+
+  return (state, action) => {
+    if (action.type === 'ENQUEUE') return enqueue(state, action.changes);
+
+    const next = appReducer(state, action);
+    if (!state.account || !LOCAL_MUTATIONS.has(action.type)) return next;
+    return enqueue(next, recordChanges(state, next, action));
+  };
+}
+
+const recordingReducer = createRecordingReducer(Crypto.randomUUID, () => new Date().toISOString());
+
 interface AppContextValue {
   data: AppData;
   isLoading: boolean;
   dispatch: React.Dispatch<Action>;
+  sync: SyncApi;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [data, dispatch] = useReducer(appReducer, {
-    weeks: {},
-    defaultBudget: 400,
-    extraneous: [],
-  });
+  // The sync engine reads state right after each of its dispatches, before React re-renders. So the ref, not React
+  // state, is the source of truth: dispatch reduces into it synchronously and React state mirrors it for rendering.
+  // (useReducer runs reducers lazily at render time, so a ref set inside one would lag behind consecutive dispatches.)
+  const stateRef = useRef<AppData>(DEFAULT_APP_DATA);
+  const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
+  const dispatch = useCallback((action: Action) => {
+    stateRef.current = recordingReducer(stateRef.current, action);
+    setData(stateRef.current);
+  }, []);
+  const store = useMemo<SyncStore>(() => ({ getState: () => stateRef.current, dispatch }), [dispatch]);
+
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -265,7 +362,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
       });
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     if (hasLoaded && !USE_SEED_DATA) {
@@ -273,8 +370,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [data, hasLoaded]);
 
+  const sync = useSync({ store, isLoaded: hasLoaded, outboxLength: data.sync.outbox.length });
+
   return (
-    <AppContext.Provider value={{ data, isLoading, dispatch }}>
+    <AppContext.Provider value={{ data, isLoading, dispatch, sync }}>
       {children}
     </AppContext.Provider>
   );

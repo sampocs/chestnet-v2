@@ -40,3 +40,6 @@ yarn-error.*
 /ios
 /android
 .superpowers/
+
+# sync API local database
+server/chestnut-dev.db*

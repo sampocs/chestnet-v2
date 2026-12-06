@@ -1,0 +1,14 @@
+appId: com.pochyly.chestnut
+---
+# Sign in on a fresh install, add a purchase, and watch it reach the server ("Up to date" means the outbox drained).
+# Run through run_sync_signin.sh, which starts the local server.
+- runFlow: launch.yaml
+- runFlow: sync_sign_in.yaml
+- runFlow:
+    file: sync_add_everyday.yaml
+    env:
+      NAME: "Synced lunch"
+      AMOUNT: "12"
+- runFlow: sync_assert_up_to_date.yaml
+- assertNotVisible:
+    id: "sync-badge"

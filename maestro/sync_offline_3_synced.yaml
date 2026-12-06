@@ -1,0 +1,23 @@
+appId: com.pochyly.chestnut
+---
+# Offline part 3 (server back): returning to the foreground triggers a sync that drains the outbox.
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- runFlow: sync_assert_up_to_date.yaml
+- tapOn:
+    id: "account-close"
+- assertNotVisible:
+    id: "sync-badge"
+
+# Both purchases are still on the device exactly once.
+- assertVisible:
+    id: "purchase-row-Before offline"
+- assertNotVisible:
+    id: "purchase-row-Before offline"
+    index: 1
+- assertVisible:
+    id: "purchase-row-While offline"
+- assertNotVisible:
+    id: "purchase-row-While offline"
+    index: 1

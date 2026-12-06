@@ -1,0 +1,20 @@
+appId: com.pochyly.chestnut
+---
+# Shared step: signs in with the debug-only Dev sign in button and waits for the first sync to finish.
+# Leaves the account sheet closed. Needs the local server (make server-dev) to be up.
+- tapOn:
+    id: "tab-everyday"
+- tapOn:
+    id: "account-button"
+- extendedWaitUntil:
+    visible: "Back up and sync"
+    timeout: 5000
+- tapOn:
+    id: "dev-sign-in"
+- extendedWaitUntil:
+    visible:
+      id: "sync-status"
+      text: ".*Up to date.*"
+    timeout: 15000
+- tapOn:
+    id: "account-close"

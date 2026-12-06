@@ -1,0 +1,12 @@
+appId: com.pochyly.chestnut
+---
+# Two-device part 2, on device B: a fresh install signs in as the same dev user and pulls A's purchase, once.
+- runFlow: launch.yaml
+- runFlow: sync_sign_in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "purchase-row-From A"
+    timeout: 10000
+- assertNotVisible:
+    id: "purchase-row-From A"
+    index: 1

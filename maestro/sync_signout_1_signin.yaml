@@ -1,0 +1,5 @@
+appId: com.pochyly.chestnut
+---
+# Sign-out part 1 (server up): sign in.
+- runFlow: launch.yaml
+- runFlow: sync_sign_in.yaml

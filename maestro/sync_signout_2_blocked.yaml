@@ -1,0 +1,25 @@
+appId: com.pochyly.chestnut
+---
+# Sign-out part 2 (server down): a purchase that can't sync makes Sign out ask first; Cancel keeps the account.
+- runFlow:
+    file: sync_add_everyday.yaml
+    env:
+      NAME: "Unsynced snack"
+      AMOUNT: "3"
+- extendedWaitUntil:
+    visible:
+      id: "sync-badge"
+    timeout: 15000
+- tapOn:
+    id: "account-button"
+- tapOn:
+    id: "sign-out"
+- extendedWaitUntil:
+    visible: ".*1 (change hasn't|changes haven't) synced and will be lost.*"
+    timeout: 15000
+- tapOn: "Cancel"
+- assertVisible:
+    id: "sign-out"
+- assertVisible: "Account"
+- tapOn:
+    id: "account-close"

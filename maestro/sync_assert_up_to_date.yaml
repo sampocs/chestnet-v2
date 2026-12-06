@@ -1,0 +1,13 @@
+appId: com.pochyly.chestnut
+---
+# Shared step: opens the account sheet and waits until the outbox has drained ("✓ Up to date · …").
+# Leaves the sheet open.
+- tapOn:
+    id: "tab-everyday"
+- tapOn:
+    id: "account-button"
+- extendedWaitUntil:
+    visible:
+      id: "sync-status"
+      text: ".*Up to date.*"
+    timeout: 15000

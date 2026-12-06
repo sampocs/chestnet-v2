@@ -12,12 +12,21 @@ import { WeekPicker, type WeekOption } from './WeekPicker';
 
 const JUMP_HOLD_MS = 400;
 const MENU_GAP = 8;
+// The account button and the next-week arrow sit side by side. Their touch areas stop short of each other
+// (inner slops of 4 + 4 inside a 16pt gap), so a slightly-off tap can't land on the wrong one.
+const ACCOUNT_ICON_SIZE = 28;
+const ACCOUNT_BUTTON_SIZE = 36;
+const RIGHT_CONTROLS_GAP = 16;
+const ACCOUNT_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 4 };
+const NEXT_ARROW_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 12 };
 // A swipe changes week once it travels this far, or is flicked this fast; vertical drags stay with the list.
 const SWIPE_DISTANCE = 60;
 const SWIPE_VELOCITY = 600;
 const SWIPE_ACTIVATE_X = 12;
 const SWIPE_FAIL_Y = 12;
 const SWIPE_FOLLOW = 0.35;
+const BADGE_COLOR = '#E8A33D';
+const BADGE_SIZE = 16;
 
 interface WeekHeaderProps {
   weekStart: string;
@@ -32,6 +41,8 @@ interface WeekHeaderProps {
   isBudgetEditable: boolean;
   onBudgetChange: (newBudget: number) => void;
   onBudgetEditingChange?: (isEditing: boolean) => void;
+  onOpenAccount: () => void;
+  pendingBadge: number | null; // unsynced changes to flag on the account button; null hides the badge
 }
 
 export function WeekHeader({
@@ -47,8 +58,10 @@ export function WeekHeader({
   isBudgetEditable,
   onBudgetChange,
   onBudgetEditingChange,
+  onOpenAccount,
+  pendingBadge,
 }: WeekHeaderProps) {
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const titleRef = useRef<View>(null);
   const [menuTop, setMenuTop] = useState<number | null>(null);
@@ -115,15 +128,17 @@ export function WeekHeader({
 
         <View style={styles.rightControls}>
           <Pressable
-            onPress={toggleTheme}
-            hitSlop={8}
-            style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+            testID="account-button"
+            onPress={onOpenAccount}
+            hitSlop={ACCOUNT_HIT_SLOP}
+            style={({ pressed }) => [styles.accountButton, pressed && { opacity: 0.6 }]}
           >
-            <Ionicons
-              name={isDark ? 'sunny-outline' : 'moon-outline'}
-              size={18}
-              color={colors.textTertiary}
-            />
+            <Ionicons name="person-circle-outline" size={ACCOUNT_ICON_SIZE} color={colors.textTertiary} />
+            {pendingBadge !== null && (
+              <View testID="sync-badge" style={styles.badge}>
+                <Text style={styles.badgeText}>{pendingBadge}</Text>
+              </View>
+            )}
           </Pressable>
 
           <Pressable
@@ -132,7 +147,7 @@ export function WeekHeader({
               styles.arrowButton,
               pressed && styles.arrowPressed,
             ]}
-            hitSlop={12}
+            hitSlop={NEXT_ARROW_HIT_SLOP}
           >
             <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
           </Pressable>
@@ -182,7 +197,13 @@ function makeStyles(colors: Colors) {
     rightControls: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: RIGHT_CONTROLS_GAP,
+    },
+    accountButton: {
+      width: ACCOUNT_BUTTON_SIZE,
+      height: ACCOUNT_BUTTON_SIZE,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     arrowButton: {
       width: 36,
@@ -202,6 +223,23 @@ function makeStyles(colors: Colors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
+    },
+    badge: {
+      position: 'absolute',
+      top: -1,
+      right: -3,
+      minWidth: BADGE_SIZE,
+      height: BADGE_SIZE,
+      borderRadius: BADGE_SIZE / 2,
+      paddingHorizontal: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: BADGE_COLOR,
+    },
+    badgeText: {
+      ...typography.pill,
+      fontSize: 10.5,
+      color: '#FFFFFF',
     },
     weekLabel: {
       ...typography.subheading,

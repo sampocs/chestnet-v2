@@ -13,10 +13,12 @@ import type { WeekOption } from '../components/WeekPicker';
 import { DayHeader } from '../components/DayHeader';
 import { PurchaseRow, PurchaseCard, DayCard, ROW_GAP, ROW_HEIGHT, ROW_RADIUS } from '../components/PurchaseRow';
 import { PurchaseSheet, type PurchaseSheetHandle, type NewPurchaseInput } from '../components/PurchaseSheet';
+import { AccountSheet } from '../components/AccountSheet';
 import { UndoToast } from '../components/UndoToast';
 import { AddFab, FAB_BOTTOM, FAB_RIGHT, FAB_SIZE } from '../components/AddFab';
 import { useDayDrag } from '../hooks/useDayDrag';
 import { useHaptics } from '../hooks/useHaptics';
+import { pendingBadgeCount } from '../sync/syncStatus';
 import { Bucket, type Purchase } from '../types';
 
 const LIST_PADDING_HORIZONTAL = spacing.md;
@@ -48,6 +50,7 @@ export default function PurchasesScreen() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   const week = data.weeks[currentWeekStart];
   const purchases = useMemo(() => week?.purchases ?? [], [week]);
@@ -68,9 +71,10 @@ export default function PurchasesScreen() {
     dispatch({ type: 'ENSURE_WEEK_EXISTS', weekStart: currentWeekStart });
   }, [currentWeekStart, dispatch]);
 
-  // Changing weeks closes the sheet and drops any pending undo (that deletion or move stays done).
+  // Changing weeks closes the sheets and drops any pending undo (that deletion or move stays done).
   const changeWeek = useCallback((weekStart: string) => {
     sheetRef.current?.close();
+    setIsAccountOpen(false);
     setPendingUndo(null);
     setCurrentWeekStart(weekStart);
   }, []);
@@ -216,6 +220,9 @@ export default function PurchasesScreen() {
 
   const dismissToast = useCallback(() => setPendingUndo(null), []);
 
+  const openAccount = useCallback(() => setIsAccountOpen(true), []);
+  const closeAccount = useCallback(() => setIsAccountOpen(false), []);
+
   const handleMove = useCallback(
     (purchaseId: string, date: string) => {
       dispatch({ type: 'MOVE_PURCHASE', weekStart: currentWeekStart, purchaseId, date });
@@ -246,6 +253,8 @@ export default function PurchasesScreen() {
         isBudgetEditable
         onBudgetChange={handleBudgetChange}
         onBudgetEditingChange={setIsEditingBudget}
+        onOpenAccount={openAccount}
+        pendingBadge={pendingBadgeCount(data.sync)}
       />
 
       {/* A plain ScrollView renders all 7 days so section layouts are always measurable for drag hit-testing. */}
@@ -325,6 +334,8 @@ export default function PurchasesScreen() {
         onAddToOther={handleAddToExtraneous}
         onMoveToOther={handleMoveToExtraneous}
       />
+
+      <AccountSheet isOpen={isAccountOpen} onClose={closeAccount} />
     </Animated.View>
   );
 }

@@ -1,0 +1,14 @@
+appId: com.pochyly.chestnut
+---
+# Sign-out part 3 (server back): the change syncs, and Sign out now goes straight through.
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- runFlow: sync_assert_up_to_date.yaml
+- tapOn:
+    id: "sign-out"
+- extendedWaitUntil:
+    visible: "Back up and sync"
+    timeout: 15000
+- assertVisible:
+    id: "dev-sign-in"

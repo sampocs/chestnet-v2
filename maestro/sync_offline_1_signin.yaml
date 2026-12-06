@@ -1,0 +1,13 @@
+appId: com.pochyly.chestnut
+---
+# Offline part 1 (server up): sign in and sync one purchase.
+- runFlow: launch.yaml
+- runFlow: sync_sign_in.yaml
+- runFlow:
+    file: sync_add_everyday.yaml
+    env:
+      NAME: "Before offline"
+      AMOUNT: "5"
+- runFlow: sync_assert_up_to_date.yaml
+- tapOn:
+    id: "account-close"
