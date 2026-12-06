@@ -1,8 +1,9 @@
 import React, {
   createContext,
   useContext,
-  useReducer,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useCallback,
 } from 'react';
@@ -15,6 +16,9 @@ import { applyPull } from '../sync/applyPull';
 import { recordChanges } from '../sync/recordChanges';
 import { EMPTY_SYNC } from '../sync/types';
 import type { Account, Change, OutboxEntry, PullPage } from '../sync/types';
+import type { SyncStore } from '../sync/engine';
+import type { SyncApi } from '../sync/syncController';
+import { useSync } from '../sync/useSync';
 
 export const SESSION_DROPPED_NOTICE = 'You were signed out. Sign in to sync again.';
 
@@ -326,12 +330,23 @@ interface AppContextValue {
   data: AppData;
   isLoading: boolean;
   dispatch: React.Dispatch<Action>;
+  sync: SyncApi;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [data, dispatch] = useReducer(recordingReducer, DEFAULT_APP_DATA);
+  // The sync engine reads state right after each of its dispatches, before React re-renders. So the ref, not React
+  // state, is the source of truth: dispatch reduces into it synchronously and React state mirrors it for rendering.
+  // (useReducer runs reducers lazily at render time, so a ref set inside one would lag behind consecutive dispatches.)
+  const stateRef = useRef<AppData>(DEFAULT_APP_DATA);
+  const [data, setData] = useState<AppData>(DEFAULT_APP_DATA);
+  const dispatch = useCallback((action: Action) => {
+    stateRef.current = recordingReducer(stateRef.current, action);
+    setData(stateRef.current);
+  }, []);
+  const store = useMemo<SyncStore>(() => ({ getState: () => stateRef.current, dispatch }), [dispatch]);
+
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -347,7 +362,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
       });
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     if (hasLoaded && !USE_SEED_DATA) {
@@ -355,8 +370,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [data, hasLoaded]);
 
+  const sync = useSync({ store, isLoaded: hasLoaded, outboxLength: data.sync.outbox.length });
+
   return (
-    <AppContext.Provider value={{ data, isLoading, dispatch }}>
+    <AppContext.Provider value={{ data, isLoading, dispatch, sync }}>
       {children}
     </AppContext.Provider>
   );

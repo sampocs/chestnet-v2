@@ -203,7 +203,7 @@ function assertSameAccount(store: SyncStore, account: Account): void {
   if (!isSameAccount(store.getState().account, account)) throw new AccountChangedError();
 }
 
-function isSameAccount(current: Account | null, expected: Account): boolean {
+export function isSameAccount(current: Account | null, expected: Account): boolean {
   return current?.userId === expected.userId;
 }
 

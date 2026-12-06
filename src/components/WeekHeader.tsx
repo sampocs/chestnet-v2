@@ -18,6 +18,8 @@ const SWIPE_VELOCITY = 600;
 const SWIPE_ACTIVATE_X = 12;
 const SWIPE_FAIL_Y = 12;
 const SWIPE_FOLLOW = 0.35;
+const BADGE_COLOR = '#E8A33D';
+const BADGE_SIZE = 16;
 
 interface WeekHeaderProps {
   weekStart: string;
@@ -32,6 +34,8 @@ interface WeekHeaderProps {
   isBudgetEditable: boolean;
   onBudgetChange: (newBudget: number) => void;
   onBudgetEditingChange?: (isEditing: boolean) => void;
+  onOpenAccount: () => void;
+  pendingBadge: number | null; // unsynced changes to flag on the account button; null hides the badge
 }
 
 export function WeekHeader({
@@ -47,8 +51,10 @@ export function WeekHeader({
   isBudgetEditable,
   onBudgetChange,
   onBudgetEditingChange,
+  onOpenAccount,
+  pendingBadge,
 }: WeekHeaderProps) {
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const titleRef = useRef<View>(null);
   const [menuTop, setMenuTop] = useState<number | null>(null);
@@ -115,15 +121,17 @@ export function WeekHeader({
 
         <View style={styles.rightControls}>
           <Pressable
-            onPress={toggleTheme}
+            testID="account-button"
+            onPress={onOpenAccount}
             hitSlop={8}
             style={({ pressed }) => [pressed && { opacity: 0.6 }]}
           >
-            <Ionicons
-              name={isDark ? 'sunny-outline' : 'moon-outline'}
-              size={18}
-              color={colors.textTertiary}
-            />
+            <Ionicons name="person-circle-outline" size={22} color={colors.textTertiary} />
+            {pendingBadge !== null && (
+              <View testID="sync-badge" style={styles.badge}>
+                <Text style={styles.badgeText}>{pendingBadge}</Text>
+              </View>
+            )}
           </Pressable>
 
           <Pressable
@@ -202,6 +210,23 @@ function makeStyles(colors: Colors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
+    },
+    badge: {
+      position: 'absolute',
+      top: -5,
+      right: -8,
+      minWidth: BADGE_SIZE,
+      height: BADGE_SIZE,
+      borderRadius: BADGE_SIZE / 2,
+      paddingHorizontal: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: BADGE_COLOR,
+    },
+    badgeText: {
+      ...typography.pill,
+      fontSize: 10.5,
+      color: '#FFFFFF',
     },
     weekLabel: {
       ...typography.subheading,
