@@ -30,7 +30,7 @@
       "expo-secure-store"
     ],
     "extra": {
-      "apiUrl": "https://REPLACED-IN-TASK-5.up.railway.app"
+      "apiUrl": "https://api-production-8cd0e306.up.railway.app"
     }
   }
 }
