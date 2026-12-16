@@ -1,0 +1,8 @@
+[worktrees]
+	dir = ~/.worktrees/chestnut-v2
+
+[copy]
+include = .env*
+
+[hooks]
+postCreate = npm install
