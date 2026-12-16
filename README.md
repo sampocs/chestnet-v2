@@ -16,6 +16,14 @@ If you get native module mismatch errors after updating dependencies, rebuild th
 rm -rf ios && npx expo prebuild --platform ios --clean
 ```
 
+## On the Mac
+
+- `make install-ios` builds the Release app and installs it on the connected iPhone. The shared
+  [phone-installer](https://github.com/sampocs/phone-installer) job does the same on its own after each merge that
+  changes the app, as set in `phone-install.conf`.
+- [MAC_FOOTPRINT.md](MAC_FOOTPRINT.md) lists everything this project puts on the Mac outside the repo and how to
+  remove each. Anything new installed on the Mac gets a row there in the same change.
+
 ## App Store Release
 
 1. Bump `version` in `app.json`
