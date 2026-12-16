@@ -14,7 +14,7 @@ change.
 
 | What | Where | Size | Remove |
 | --- | --- | --- | --- |
-| phone-installer's build checkout for Chestnut (a git worktree of the repo, with node_modules and the iOS build) | `~/.phone-installer/builds/chestnut/` | About 2 to 3 GB | `~/.phone-installer/phone-installer unregister chestnut` |
+| phone-installer's build checkout for Chestnut (its own clone of the repo from GitHub, with node_modules and the iOS build) | `~/.phone-installer/builds/chestnut/` | About 2 to 3 GB | `~/.phone-installer/phone-installer unregister chestnut` |
 | Xcode build cache for the debug app (`npx expo run:ios`) | `~/Library/Developer/Xcode/DerivedData/Chestnut-*` | A few GB | `rm -rf ~/Library/Developer/Xcode/DerivedData/Chestnut-*` |
 | Maestro and Java 17, used by the Maestro flows (shared with other projects) | `~/.maestro/`, Homebrew `openjdk@17` | About 500 MB together | `rm -rf ~/.maestro`, `brew uninstall openjdk@17`, only if no other project uses them |
 | Sync flows' server log | `$TMPDIR/chestnut-maestro-server.log` | Small | macOS clears `$TMPDIR` on its own |
