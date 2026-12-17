@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   useWindowDimensions,
+  type TextInputInstance,
 } from 'react-native';
 import { Colors, typography, tabularNums, spacing, radii } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -32,7 +33,7 @@ export function BudgetDisplay({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const { width: screenWidth } = useWindowDimensions();
 

@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Keyboard, type LayoutChangeEvent } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, Keyboard, type LayoutChangeEvent, type TextInputInstance } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -68,8 +68,8 @@ export const PurchaseSheet = forwardRef<PurchaseSheetHandle, PurchaseSheetProps>
   // Deprecated in Reanimated 4.5 in favor of react-native-keyboard-controller; kept intentionally for now.
   const keyboard = useAnimatedKeyboard();
 
-  const nameRef = useRef<TextInput>(null);
-  const amountRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const amountRef = useRef<TextInputInstance>(null);
   const isOpenRef = useRef(false);
 
   const [isOpen, setIsOpen] = useState(false);

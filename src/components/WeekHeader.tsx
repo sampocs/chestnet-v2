@@ -63,7 +63,7 @@ export function WeekHeader({
 }: WeekHeaderProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const titleRef = useRef<View>(null);
+  const titleRef = useRef<React.ComponentRef<typeof View>>(null);
   const [menuTop, setMenuTop] = useState<number | null>(null);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
 
