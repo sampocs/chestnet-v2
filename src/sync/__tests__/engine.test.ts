@@ -390,6 +390,46 @@ describe('signInAndMerge', () => {
     expect(store.getState().defaultBudget).toBe(275);
   });
 
+  it("gives this device's unedited weeks the account's default budget", async () => {
+    const server = createFakeServer();
+    const first = createTestStore(
+      emptyData({
+        defaultBudget: 550,
+        weeks: { [OTHER_WEEK]: { startDate: OTHER_WEEK, budget: 300, purchases: [] } },
+      }),
+    );
+    await signInAndMerge({ store: first, transport: server.transportFor(USER), account: ACCOUNT });
+
+    // A fresh install opened this week at the built-in default before signing in.
+    const second = createTestStore(
+      emptyData({ weeks: { [WEEK]: { startDate: WEEK, budget: 400, purchases: [] } } }),
+      'second',
+    );
+    await signInAndMerge({ store: second, transport: server.transportFor(USER), account: ACCOUNT });
+
+    const state = second.getState();
+    expect(state.defaultBudget).toBe(550);
+    expect(state.weeks[WEEK].budget).toBe(550);
+    expect(state.weeks[OTHER_WEEK].budget).toBe(300);
+    expect(server.rows(USER).settings?.defaultBudget).toBe(550);
+    expect(server.rows(USER).weekBudgets.has(WEEK)).toBe(false);
+  });
+
+  it('keeps an explicitly edited local week when the account has a different default', async () => {
+    const server = createFakeServer();
+    const first = createTestStore(emptyData({ defaultBudget: 550 }));
+    await signInAndMerge({ store: first, transport: server.transportFor(USER), account: ACCOUNT });
+
+    const second = createTestStore(
+      emptyData({ weeks: { [WEEK]: { startDate: WEEK, budget: 425, purchases: [] } } }),
+      'second',
+    );
+    await signInAndMerge({ store: second, transport: server.transportFor(USER), account: ACCOUNT });
+
+    expect(second.getState().weeks[WEEK].budget).toBe(425);
+    expect(server.rows(USER).weekBudgets.get(WEEK)?.budget).toBe(425);
+  });
+
   it('undoes the sign-in when the first pull fails, keeping local data', async () => {
     const server = createFakeServer();
     const store = createTestStore(

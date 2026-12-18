@@ -38,3 +38,13 @@ export function mergeOnSignIn(args: { local: AppData; current: AppData; serverHa
 
   return [...purchaseChanges, ...weekChanges, ...settingsChanges];
 }
+
+// Weeks this device created at its own default budget that the account has no budget for. They were never
+// explicitly edited, so after sign-in they take the account's default instead of keeping this device's.
+export function weeksOnLocalDefault(args: { local: AppData; current: AppData; serverHad: ServerHad }): string[] {
+  const { local, current, serverHad } = args;
+  if (current.defaultBudget === local.defaultBudget) return [];
+  return Object.values(current.weeks)
+    .filter((week) => week.budget === local.defaultBudget && !serverHad.weekStarts.has(week.startDate))
+    .map((week) => week.startDate);
+}

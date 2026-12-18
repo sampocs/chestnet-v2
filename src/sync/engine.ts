@@ -1,6 +1,6 @@
 import type { AppData } from '../types';
 import type { Action } from '../context/AppContext';
-import { mergeOnSignIn } from './mergeOnSignIn';
+import { mergeOnSignIn, weeksOnLocalDefault } from './mergeOnSignIn';
 import type { ServerHad } from './mergeOnSignIn';
 import { clearSessionKey } from './session';
 import { ChangeKind, PUSH_BATCH } from './types';
@@ -86,6 +86,9 @@ export async function signInAndMerge(args: {
   // A budget edited during the pull is already queued, and is newer than anything computed here.
   const current = store.getState();
   const pending = pendingBudgetKeys(current);
+  const adopting = weeksOnLocalDefault({ local, current, serverHad }).filter((weekStart) => !pending.has(weekStart));
+  store.dispatch({ type: 'ADOPT_DEFAULT_BUDGET', weekStarts: adopting });
+
   const changes = mergeOnSignIn({ local, current, serverHad }).filter((change) => {
     const key = budgetKey(change);
     return key === null || !pending.has(key);
