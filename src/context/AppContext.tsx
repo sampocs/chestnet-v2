@@ -39,6 +39,7 @@ export type Action =
   | { type: 'MOVE_TO_EXTRANEOUS'; weekStart: string; purchaseId: string; purchase: Purchase }
   | { type: 'MOVE_TO_EVERYDAY'; purchaseId: string; purchase: Purchase }
   | { type: 'APPLY_PULL'; page: PullPage }
+  | { type: 'ADOPT_DEFAULT_BUDGET'; weekStarts: string[] }
   | { type: 'REMOVE_OUTBOX'; ids: string[] }
   | { type: 'SET_SYNC_STATUS'; lastError?: string | null; lastSyncedAt?: string; notice?: string | null }
   | { type: 'SIGN_IN'; account: Account }
@@ -268,6 +269,17 @@ export function appReducer(state: AppData, action: Action): AppData {
 
     case 'APPLY_PULL':
       return applyPull(state, action.page);
+
+    // Not a local mutation: these weeks take the account's default, which the server already holds.
+    case 'ADOPT_DEFAULT_BUDGET': {
+      if (action.weekStarts.length === 0) return state;
+      const weeks = { ...state.weeks };
+      for (const weekStart of action.weekStarts) {
+        const week = weeks[weekStart];
+        if (week) weeks[weekStart] = { ...week, budget: state.defaultBudget };
+      }
+      return { ...state, weeks };
+    }
 
     case 'REMOVE_OUTBOX': {
       const removed = new Set(action.ids);
