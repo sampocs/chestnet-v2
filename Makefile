@@ -1,3 +1,8 @@
+# Everything a fresh checkout needs. ~/.agents/bin/new-worktree runs it in each new worktree.
+.PHONY: setup
+setup:
+	npm ci --silent
+
 bump-patch:
 	@current=$$(jq -r '.expo.version' app.json); \
 	major=$$(echo $$current | cut -d. -f1); \
